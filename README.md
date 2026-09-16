@@ -87,41 +87,81 @@ Cada turno emite un registro JSONL con:
 v0.2: de las veces que el harness rechazó una acción, cuántas terminaron en una
 acción válida.
 
-## Resultado del A/B (v0.2) — retail, `qwen2.5:7b`, 5 tareas, max_steps 30
+## Resultados
+
+Las tareas se eligen por **tier de dificultad** (número de acciones requeridas por
+el oráculo) con `select_tasks.py`. Correr "las primeras N tareas" no es un
+diseño: en retail las primeras son de las más difíciles.
+
+### Tier 1 (factibilidad) — 6 tareas de una acción, `qwen2.5:7b`, 25 pasos
 
 | métrica | baseline | full harness |
 |---|---|---|
-| pass^1 / reward | 0.0 | 0.0 |
-| pasos promedio | 16.0 | 16.0 |
-| topó el límite | 5/5 | 5/5 |
-| acciones rechazadas | 0 | 30 |
-| rechazos recuperados | 0 | **27** |
-| rechazos sin salida | 0 | **0** |
+| **pass^1 / reward** | **0.00** | **0.17** |
+| terminación limpia | 0/6 | **2/6** |
+| pasos promedio | 13.0 | **11.5** |
+| topó el límite | 6/6 | **4/6** |
+| intentos de rendirse | **59** (82% de turnos) | **8** (13%) |
+| lookups | 12 | **21** |
+| acciones de escritura | 1 | **17** |
+| rechazos recuperados | — | 15 de 18 |
+| rechazos sin salida | — | **0** |
 | tasa de recuperación | — | **1.00** |
 
-**En qué gastó sus turnos** (ambos brazos usaron exactamente 75 turnos):
+**Todas las facetas se mueven juntas.** El agente con harness completa una tarea;
+el baseline ninguna. El oráculo lo confirma por sus dos criterios (`db_match:
+true`, `action_match: true`) — no es un atajo.
 
-| conducta | baseline | full harness |
-|---|---|---|
-| intentos de rendirse (`transfer_to_human_agents`) | **53** (71% de los turnos) | **4** (5%) |
-| lookups — investigar antes de actuar | 2 | **9** |
-| acciones de escritura | 4 | **14** |
+**La trayectoria exitosa** (tarea 83) es exactamente el flujo que el harness
+busca producir:
 
-**Lectura honesta:**
-- **El éxito de tarea no se movió** (reward 0 en ambos) y **los pasos son idénticos** (16 vs 16). Floor effect: las tareas de retail usadas exceden a un 7B.
-- **El abandono prematuro cayó 92%.** El baseline gasta 71% de sus turnos intentando rendirse; el harness lo redirige a investigar y actuar.
-- **La tasa de recuperación es 1.00**: las 27 acciones rechazadas terminaron en una acción válida, ninguna en callejón sin salida.
-- El harness **no prohíbe rendirse**: prohíbe rendirse *antes de investigar*. Los 4 `transfer_to_human_agents` del brazo full ocurrieron después de un lookup.
+```
+saluda y pide identidad                          (L: no actúa de inmediato)
+find_user_id_by_name_zip  → chen_silva_7485      (autenticado)
+get_user_details          → pedidos reales
+get_order_details(#W9571698)                     (T: id del tool, no inventado)
+return_delivered_order_items(credit_card)
+   → Error: "Payment method should be the original payment method"
+return_delivered_order_items(gift_card_7250692)  (el modelo se recupera solo)
+   → éxito
+###STOP###                                       (E: cierre limpio → el oráculo evalúa)
+```
 
-> **Nota metodológica.** Un índice agregado de "confiabilidad" habría reportado
-> *cero efecto* en este experimento. El efecto solo es visible porque la
-> confiabilidad se mide como **facetas separadas y contables**. Esto valida la
-> decisión de §4.4 del manuscrito.
+La recuperación a media trayectoria la hizo **el modelo** leyendo el error de la
+herramienta. El harness aportó las *condiciones* para que fuera posible (un id
+real, una sesión autenticada), no la recuperación.
 
-**Corrección respecto a v0.1.** El README anterior reportaba pasos 16 → 13.2 y
-límite 5/5 → 4/5 como mejoras. Con el harness arreglado esas diferencias
-desaparecen. Aquella "eficiencia" era un artefacto del livelock: el agente
-parecía más eficiente porque se descarrilaba antes, no porque trabajara mejor.
+### Tier 3 (estrés) — 5 tareas de 5+ acciones
+
+Reward 0 en ambos brazos y pasos idénticos (16.0 vs 16.0): sin señal en éxito ni
+eficiencia. Pero ambos brazos usan exactamente 75 turnos y el baseline gasta 53
+(**71%**) intentando transferir a un humano, contra 4 del full — **abandono
+prematuro −92%**.
+
+> **Nota metodológica.** En el tier 3, un índice agregado de "confiabilidad"
+> habría reportado *cero efecto*. El efecto solo se ve porque la confiabilidad se
+> mide como **facetas separadas y contables**. Valida §4.4 del manuscrito.
+
+### Corrección respecto a v0.1
+El README anterior reportaba pasos 16 → 13.2 y límite 5/5 → 4/5 como mejoras del
+harness. Con el livelock arreglado esas diferencias **desaparecen** en el tier 3
+(16 vs 16, 5/5 vs 5/5). Aquella "eficiencia" era un artefacto: el agente parecía
+más eficiente porque se descarrilaba antes, no porque trabajara mejor.
+
+### Aviso de instrumentación (importante)
+Llegar al reward>0 requirió arreglar una falla **del propio harness**: el regex de
+email absorbía el punto final de la oración, así que un correo escrito como
+*"my email is a@b.com."* se guardaba con el punto y nunca coincidía con el
+argumento del modelo. **El guardrail rechazaba la acción correcta** — 37 de 41
+rechazos eran este falso positivo, y el agente se quedaba pidiendo un dato que ya
+tenía.
+
+Las métricas agregadas lo escondían por completo: conteo de rechazos alto y
+recuperación 1.00, que se leen como un guardrail sano. Solo apareció leyendo las
+transcripciones. **Un guardrail que rechaza acciones correctas es peor que no
+tener guardrail**, porque consume el presupuesto de pasos aparentando funcionar.
+`test_gates.py` tiene ahora casos de regresión para identificadores dentro de
+oraciones con puntuación normal.
 
 ## Qué cambió de v0.1 a v0.2 (y por qué importa)
 
