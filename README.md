@@ -87,6 +87,42 @@ Cada turno emite un registro JSONL con:
 v0.2: de las veces que el harness rechazó una acción, cuántas terminaron en una
 acción válida.
 
+## Resultado del A/B (v0.2) — retail, `qwen2.5:7b`, 5 tareas, max_steps 30
+
+| métrica | baseline | full harness |
+|---|---|---|
+| pass^1 / reward | 0.0 | 0.0 |
+| pasos promedio | 16.0 | 16.0 |
+| topó el límite | 5/5 | 5/5 |
+| acciones rechazadas | 0 | 30 |
+| rechazos recuperados | 0 | **27** |
+| rechazos sin salida | 0 | **0** |
+| tasa de recuperación | — | **1.00** |
+
+**En qué gastó sus turnos** (ambos brazos usaron exactamente 75 turnos):
+
+| conducta | baseline | full harness |
+|---|---|---|
+| intentos de rendirse (`transfer_to_human_agents`) | **53** (71% de los turnos) | **4** (5%) |
+| lookups — investigar antes de actuar | 2 | **9** |
+| acciones de escritura | 4 | **14** |
+
+**Lectura honesta:**
+- **El éxito de tarea no se movió** (reward 0 en ambos) y **los pasos son idénticos** (16 vs 16). Floor effect: las tareas de retail usadas exceden a un 7B.
+- **El abandono prematuro cayó 92%.** El baseline gasta 71% de sus turnos intentando rendirse; el harness lo redirige a investigar y actuar.
+- **La tasa de recuperación es 1.00**: las 27 acciones rechazadas terminaron en una acción válida, ninguna en callejón sin salida.
+- El harness **no prohíbe rendirse**: prohíbe rendirse *antes de investigar*. Los 4 `transfer_to_human_agents` del brazo full ocurrieron después de un lookup.
+
+> **Nota metodológica.** Un índice agregado de "confiabilidad" habría reportado
+> *cero efecto* en este experimento. El efecto solo es visible porque la
+> confiabilidad se mide como **facetas separadas y contables**. Esto valida la
+> decisión de §4.4 del manuscrito.
+
+**Corrección respecto a v0.1.** El README anterior reportaba pasos 16 → 13.2 y
+límite 5/5 → 4/5 como mejoras. Con el harness arreglado esas diferencias
+desaparecen. Aquella "eficiencia" era un artefacto del livelock: el agente
+parecía más eficiente porque se descarrilaba antes, no porque trabajara mejor.
+
 ## Qué cambió de v0.1 a v0.2 (y por qué importa)
 
 v0.1 se reportó como funcional, pero al leer los logs tenía cuatro defectos:
@@ -94,7 +130,7 @@ v0.1 se reportó como funcional, pero al leer los logs tenía cuatro defectos:
 1. **Los gates bloqueaban sin corregir.** El rechazo reemplazaba la respuesta con
    texto dirigido al *usuario*; el modelo nunca veía un error y reintentaba lo
    mismo. En un log de 103 turnos, **53 fueron el mismo bloqueo de email**. No era
-   un harness funcionando: era un deadlock.
+   un harness funcionando: era un livelock.
 2. **El guardrail de auth estaba desarmado.** `_attempted_auth` daba por
    autenticado un intento *fallido*, así que un solo email inventado lo apagaba
    para el resto de la corrida.
@@ -102,16 +138,17 @@ v0.1 se reportó como funcional, pero al leer los logs tenía cuatro defectos:
    **usuario había escrito en el chat** — comportamiento correcto, castigado.
 4. **Métrica mal nombrada.** `auth_gates` contaba *cualquier* gate.
 
-En v0.2 el rechazo viaja por el canal del que un modelo instruct sabe
-recuperarse. Efecto medido en una tarea de retail con `qwen2.5:7b`:
-**`recovery_rate` 0.0 → 1.0**, `deadlocked` 2 → 0.
+Un quinto defecto lo encontró `test_gates.py`: el **orden** de los gates. Un write
+sin autenticar y con order id no grounded disparaba `bad_order_id`, cuya
+corrección ("lista los pedidos del usuario") el agente **no puede ejecutar** sin
+autenticarse primero. Ahora el orden sigue la precedencia de la política.
 
 ### Hallazgo para la tesis
 Que un guardrail *bloquee* no basta: **un guardrail que solo bloquea produce
-deadlock en modelos pequeños**. Lo que funciona es rechazar + explicar por el
+livelock en modelos pequeños**. Lo que funciona es rechazar + explicar por el
 canal de error + restringir el espacio de acciones (subsetting). Esto es
 directamente un resultado de RQ2 (qué mecanismo del componente importa), no solo
-una nota de implementación.
+una nota de implementación. Está en `thesis.tex` §3.5 y Fig. 3.3.
 
 ## Limitaciones actuales
 - **S** es mínimo en τ-bench (no hay filesystem); su valor se vería en tareas tipo pipeline.

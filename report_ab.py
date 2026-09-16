@@ -44,6 +44,37 @@ for label, k in rows:
         bv, fv = f"{b[k]}/{b['num_sims']}", f"{f[k]}/{f['num_sims']}"
     print(f"| {label.ljust(w)} | {str(bv).ljust(8)} | {str(fv).ljust(12)} |")
 
+# Behavioral breakdown: what the agent actually SPENT its turns on. The aggregate
+# step count hides this completely -- both arms can use the same number of steps
+# while doing entirely different things with them.
+GIVEUP = "transfer_to_human_agents"
+LOOKUPS = {"get_order_details", "get_user_details",
+           "find_user_id_by_email", "find_user_id_by_name_zip"}
+WRITES = {"exchange_delivered_order_items", "modify_pending_order_items",
+          "cancel_pending_order", "return_delivered_order_items"}
+
+def behavior(cfg):
+    path = os.path.join(RUNS, f"turns_{cfg}.jsonl")
+    if not os.path.exists(path):
+        return None
+    recs = [json.loads(l) for l in open(path)]
+    calls = [t["name"] for r in recs for t in r.get("tool_calls", [])]
+    return {
+        "turnos": len(recs),
+        "intentos de rendirse": calls.count(GIVEUP),
+        "% de turnos rindiéndose": f"{calls.count(GIVEUP)/len(recs)*100:.0f}%" if recs else "—",
+        "lookups (investigar)": sum(1 for c in calls if c in LOOKUPS),
+        "acciones de escritura": sum(1 for c in calls if c in WRITES),
+    }
+
+bb, fb = behavior("baseline"), behavior("full")
+if bb and fb:
+    print("\n**En qué gastó sus turnos** (lo que el conteo de pasos esconde):\n")
+    print(f"| {'conducta'.ljust(w)} | baseline | full harness |")
+    print(f"|{'-'*(w+2)}|----------|--------------|")
+    for k in bb:
+        print(f"| {k.ljust(w)} | {str(bb[k]).ljust(8)} | {str(fb[k]).ljust(12)} |")
+
 if f.get("gates_by_name"):
     print("\n**Gates que dispararon (full):** " +
           ", ".join(f"`{k}` {v}" for k, v in sorted(f["gates_by_name"].items(),
