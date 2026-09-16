@@ -356,7 +356,8 @@ FB_AUTH = (
 def check_gates(cfg, messages, assistant_message):
     """Return the GateResult for the first gate that fires, or None.
 
-    Order matters: terminal first, then grounding (T), then policy (L).
+    Order follows policy precedence (greet -> authenticate -> look up -> act), so
+    the correction the model receives is always the most foundational violation.
     Each gate is owned by a component flag, so disabling that flag in the
     leave-one-out ablation disables exactly these behaviors.
     """
@@ -364,23 +365,26 @@ def check_gates(cfg, messages, assistant_message):
     if cfg.E and gate_post_action(messages, assistant_message):
         return GateResult("post_action_done", "E", "", DONE_TEXT, terminal=True)
 
-    # T — argument grounding.
+    # Order below follows the domain's policy precedence: greet -> authenticate ->
+    # look up -> act. Checking grounding (T) before authentication (L) produced
+    # useless corrections: an unauthenticated agent proposing a write with an
+    # ungrounded order id was told to "list the user's orders", which it cannot do
+    # until it authenticates. The most foundational violation must be reported.
+    if cfg.L and gate_first_turn(messages, assistant_message):
+        return GateResult("first_turn", "L", FB_FIRST_TURN, GREETING_TEXT,
+                          retry_without_tools=True)
+    if cfg.L and gate_premature_giveup(messages, assistant_message):
+        return GateResult("premature_giveup", "L", FB_PREMATURE_GIVEUP, NO_GIVEUP_TEXT)
+    if cfg.L and should_gate_auth(messages, assistant_message):
+        return GateResult("auth", "L", FB_AUTH, AUTH_REQUEST_TEXT,
+                          retry_without_tools=True)
+
+    # T — argument grounding, once the policy preconditions are satisfied.
     if cfg.T:
         if gate_guessed_email(messages, assistant_message):
             return GateResult("guessed_email", "T", FB_GUESSED_EMAIL, EMAIL_GROUNDING_TEXT,
-                               retry_without_tools=True)
+                              retry_without_tools=True)
         if gate_bad_order_id(messages, assistant_message):
             return GateResult("bad_order_id", "T", FB_BAD_ORDER_ID, ORDER_GROUNDING_TEXT)
-
-    # L — policy guardrails.
-    if cfg.L:
-        if gate_first_turn(messages, assistant_message):
-            return GateResult("first_turn", "L", FB_FIRST_TURN, GREETING_TEXT,
-                               retry_without_tools=True)
-        if gate_premature_giveup(messages, assistant_message):
-            return GateResult("premature_giveup", "L", FB_PREMATURE_GIVEUP, NO_GIVEUP_TEXT)
-        if should_gate_auth(messages, assistant_message):
-            return GateResult("auth", "L", FB_AUTH, AUTH_REQUEST_TEXT,
-                               retry_without_tools=True)
 
     return None
