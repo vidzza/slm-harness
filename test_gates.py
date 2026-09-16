@@ -94,6 +94,29 @@ check("malformed invented order id gated",
       gname(full, hist_greeted, asst(call("get_order_details", order_id="#1234567890"))),
       "bad_order_id")
 
+print("\n[4c] Item/product id grounding (the dominant tier-1 failure)")
+# In six tier-1 runs the model never called get_product_details and invented the
+# target variant id, producing "Variant not found" seven times. It reused ids it
+# HAD seen correctly, so the gate must block only the ids nothing produced.
+# Write tools also require authentication, so build on an authenticated history
+# (otherwise the L auth gate fires first and masks what we are testing).
+seen_items = ok_auth + [tool('{"item_id": "8895454203", "item_id": "9354168549"}')]
+check("invented item id gated", gname(full, seen_items,
+      asst(call("modify_pending_order_items", item_ids=["8895454203", "1008292230"]))),
+      "ungrounded_item")
+check("item id from a tool result passes", gname(full, seen_items,
+      asst(call("modify_pending_order_items", item_ids=["8895454203"]))), None)
+check("item id as a bare string passes", gname(full, seen_items,
+      asst(call("get_product_details", product_id="9354168549"))), None)
+check("zip code is not treated as an item id", gname(full, hist_greeted + [user("zip 46281")],
+      asst(call("find_user_id_by_name_zip", first_name="A", last_name="B", zip="46281"))), None)
+check("payment method id is not treated as an item id",
+      gname(full, hist_greeted + [tool('{"id": "gift_card_7250692"}'),
+                                  user("cancel #W1")],
+            asst(call("get_order_details", order_id="#W1"))), None)
+check("minus_T disables item grounding too", gname(HarnessConfig.preset("minus_T"), seen_items,
+      asst(call("modify_pending_order_items", item_ids=["1008292230"]))), None)
+
 print("\n[5] Every preset builds and flips exactly one flag")
 for name in ABLATION_SET:
     cfg = HarnessConfig.preset(name)

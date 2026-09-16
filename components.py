@@ -163,6 +163,10 @@ def gate_premature_giveup(messages, assistant_message) -> bool:
 # accounted for 37 of 41 rejections in a pilot run and stalled the agent in an
 # ask-for-email loop.
 ORDER_RE = re.compile(r"#[A-Za-z]{0,2}\d{3,}")     # #W1234567 and malformed variants
+# Item and product identifiers are bare 8+ digit strings. Shorter numbers (zip
+# codes, quantities, the digits inside "gift_card_7250692") are deliberately not
+# matched, so this grounds catalog identifiers without touching other arguments.
+ITEM_RE = re.compile(r"\b\d{8,}\b")
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 
@@ -180,6 +184,10 @@ ORDER_GROUNDING_TEXT = (
 EMAIL_GROUNDING_TEXT = (
     "Do NOT guess the user's email. Ask the user to provide their email address, "
     "then call find_user_id_by_email with exactly what they give you."
+)
+ITEM_GROUNDING_TEXT = (
+    "I need to look up the available options before making that change. "
+    "Let me check the product catalog first."
 )
 
 
@@ -208,6 +216,28 @@ def gate_guessed_email(messages, assistant_message) -> bool:
                 if isinstance(v, str) and EMAIL_RE.fullmatch(v.strip()) \
                         and _norm(v) not in known:
                     return True
+    return False
+
+
+def gate_ungrounded_item(messages, assistant_message) -> bool:
+    """A call uses an item/product id that no observation ever produced.
+
+    Diagnosed from tier-1 runs: an exchange or modify needs the id of the NEW
+    variant, which lives in the product catalog, not in the order record. The
+    model never called get_product_details in any of six runs -- it skipped the
+    retrieval step and invented the target id, producing "Variant not found".
+    The ids it *had* seen it reused correctly, so this is a missing retrieval
+    step rather than a memory failure; the rejection below names the step.
+    """
+    known = _collect(messages, ("tool", "user"), ITEM_RE)
+    for name, args in _calls(assistant_message):
+        for v in args.values():
+            vals = v if isinstance(v, list) else [v]
+            for item in vals:
+                if isinstance(item, str):
+                    for iid in ITEM_RE.findall(item):
+                        if _norm(iid) not in known:
+                            return True
     return False
 
 
@@ -347,6 +377,14 @@ FB_GUESSED_EMAIL = (
     "message asking for the email address on their account (or their full name "
     "and zip code)."
 )
+FB_UNGROUNDED_ITEM = (
+    "REJECTED by the tool registry: an item or product id in your arguments was "
+    "never returned by any tool, so it is invented. Item ids cannot be guessed. "
+    "To find the id of a DIFFERENT variant of a product, you must first call "
+    "get_product_details with the product_id from the order; its response lists "
+    "every available variant with its real item_id. Do that now, then reissue "
+    "this call using an item_id from that response."
+)
 FB_BAD_ORDER_ID = (
     "REJECTED by the tool registry: the order id in your arguments was never "
     "provided by the user and was never returned by a tool, so it is invented. "
@@ -404,5 +442,7 @@ def check_gates(cfg, messages, assistant_message):
                               retry_without_tools=True)
         if gate_bad_order_id(messages, assistant_message):
             return GateResult("bad_order_id", "T", FB_BAD_ORDER_ID, ORDER_GROUNDING_TEXT)
+        if gate_ungrounded_item(messages, assistant_message):
+            return GateResult("ungrounded_item", "T", FB_UNGROUNDED_ITEM, ITEM_GROUNDING_TEXT)
 
     return None
