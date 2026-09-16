@@ -15,7 +15,7 @@ from tau2.agent.llm_agent import (
     SYSTEM_PROMPT,
     AGENT_INSTRUCTION,
 )
-from tau2.data_model.message import MultiToolMessage, AssistantMessage
+from tau2.data_model.message import MultiToolMessage, AssistantMessage, ToolMessage
 from tau2.utils.llm_utils import generate
 
 from harness.config import HarnessConfig
@@ -50,6 +50,8 @@ class HarnessAgent(LLMAgent):
             extra.append(components.tool_reminder(self.tools))
         return base + ("\n" + "\n".join(extra) if extra else "")
 
+    MAX_GATE_RETRIES = 2   # regenerations allowed per turn when a gate rejects
+
     def _generate_next_message(self, message, state):
         # Mirror the base agent: record the incoming message into history.
         if isinstance(message, MultiToolMessage):
@@ -72,45 +74,66 @@ class HarnessAgent(LLMAgent):
 
         gen_messages = sys_msgs + list(hist)
 
-        assistant_message = generate(   # tau2's LLM call (LiteLLM under the hood)
-            model=self.llm,
-            tools=self.tools,
-            messages=gen_messages,
-            call_name="agent_response",
-            **self.llm_args,
-        )
-
-        # L: conversation/policy guardrails. Override unsafe or premature actions
-        # with a message that steers the model into the correct flow.
-        gated = None
-        override = None
-        # E: termination help. If a write action already succeeded, stop calling tools.
-        if self.cfg.E and components.gate_post_action(state.messages, assistant_message):
-            gated, override = "post_action_done", components.DONE_TEXT
-        # T: argument grounding (block invented ids). Highest-leverage fix.
-        if gated is None and self.cfg.T:
-            if components.gate_guessed_email(state.messages, assistant_message):
-                gated, override = "guessed_email", components.EMAIL_GROUNDING_TEXT
-            elif components.gate_bad_order_id(state.messages, assistant_message):
-                gated, override = "bad_order_id", components.ORDER_GROUNDING_TEXT
-        # L: conversation/policy guardrails.
-        if gated is None and self.cfg.L:
-            if components.gate_first_turn(state.messages, assistant_message):
-                gated, override = "first_turn", components.GREETING_TEXT
-            elif components.gate_premature_giveup(state.messages, assistant_message):
-                gated, override = "premature_giveup", components.NO_GIVEUP_TEXT
-            elif components.should_gate_auth(state.messages, assistant_message):
-                gated, override = "auth", components.AUTH_REQUEST_TEXT
-        if gated:
-            assistant_message = AssistantMessage(
-                role="assistant", content=override, tool_calls=None,
+        # --- generate, gate, and let the model CORRECT itself -----------------
+        # A gate that only blocks produces a deadlock (the v0.1 failure). Instead
+        # we hand the rejection back to the model as a failed tool result and let
+        # it regenerate, which is the channel it is trained to recover from.
+        assistant_message = None
+        gates_fired = []       # every gate that rejected an attempt this turn
+        outcome = "clean"      # clean | recovered | fallback | terminal
+        attempts = 0
+        gen_tools = self.tools          # T: may be withdrawn for a retry (subsetting)
+        for attempt in range(self.MAX_GATE_RETRIES + 1):
+            attempts = attempt + 1
+            assistant_message = generate(   # tau2's LLM call (LiteLLM under the hood)
+                model=self.llm,
+                tools=gen_tools,
+                messages=gen_messages,
+                call_name="agent_response",
+                **self.llm_args,
             )
+            gate = components.check_gates(self.cfg, state.messages, assistant_message)
+            if gate is None:
+                # Valid action. If earlier attempts were rejected, the model
+                # corrected itself -> this is a RECOVERY, the outcome we want.
+                outcome = "recovered" if gates_fired else "clean"
+                break
+            gates_fired.append(gate.name)
+            if gate.terminal:                # E: task is done -> close out cleanly
+                outcome = "terminal"
+                assistant_message = AssistantMessage(
+                    role="assistant", content=gate.fallback, tool_calls=None,
+                )
+                break
+            if attempt == self.MAX_GATE_RETRIES:
+                # Retry budget spent. Fall back to addressing the user so the
+                # conversation can still progress instead of hanging.
+                outcome = "fallback"
+                assistant_message = AssistantMessage(
+                    role="assistant", content=gate.fallback, tool_calls=None,
+                )
+                break
+            # T: if the correct next action is to talk to the user, withdraw the
+            # tools for the retry so the model cannot reach for one again.
+            if self.cfg.T and gate.retry_without_tools:
+                gen_tools = None
+            # Feed the rejection back as a failed tool result and regenerate.
+            gen_messages = gen_messages + [assistant_message] + [
+                ToolMessage(
+                    id=getattr(tc, "id", "") or f"gate_{self._turn}_{attempt}",
+                    role="tool",
+                    content=gate.feedback,
+                    requestor="assistant",
+                    error=True,
+                )
+                for tc in (assistant_message.tool_calls or [])
+            ]
 
         self._turn += 1
-        self._log(state, assistant_message, repeated, gated)
+        self._log(state, assistant_message, repeated, gates_fired, outcome, attempts)
         return assistant_message
 
-    def _log(self, state, assistant_message, repeated, gated=False):
+    def _log(self, state, assistant_message, repeated, gates_fired=(), outcome="clean", attempts=1):
         # L/V: append one compact JSONL record per turn. Never crash the run.
         if not (self.cfg.V or self.cfg.L) or not self.log_path:
             return
@@ -124,8 +147,10 @@ class HarnessAgent(LLMAgent):
                     for tc in (assistant_message.tool_calls or [])
                 ],
                 "repeat_detected": bool(repeated),
-                "auth_gated": bool(gated),
-                "guardrail": gated,
+                "gates_fired": list(gates_fired),   # every gate that rejected this turn
+                "gate": gates_fired[0] if gates_fired else None,
+                "outcome": outcome,                 # clean|recovered|fallback|terminal
+                "attempts": attempts,               # 1 = no retry needed
                 "n_messages": len(state.messages),
             }
             with open(self.log_path, "a") as f:

@@ -98,24 +98,43 @@ def run(agent_name):
     # Behavioral metrics from our own turn log (L/V): loop detections + auth gates.
     cfg_name = agent_name.replace("harness_", "")
     tl = os.path.join(RUNS_DIR, f"turns_{cfg_name}.jsonl")
-    loops = gates = 0
+    loops = 0
+    gates_by_name = {}          # how often each gate rejected an action
+    outcomes = {}               # clean | recovered | fallback | terminal
     if os.path.exists(tl):
         for ln in open(tl):
             d = json.loads(ln)
             loops += 1 if d.get("repeat_detected") else 0
-            gates += 1 if d.get("auth_gated") else 0
+            for g in d.get("gates_fired", []):
+                gates_by_name[g] = gates_by_name.get(g, 0) + 1
+            o = d.get("outcome", "clean")
+            outcomes[o] = outcomes.get(o, 0) + 1
+    gates_total = sum(gates_by_name.values())
+    recovered = outcomes.get("recovered", 0)
+    deadlocked = outcomes.get("fallback", 0)
+    # Recovery rate is the headline v0.2 metric: of the turns where the harness
+    # rejected an action, how often did the model then produce a valid one?
+    recovery_rate = round(recovered / (recovered + deadlocked), 4) if (recovered + deadlocked) else None
 
     summary = {
         "agent": agent_name,
         "model": MODEL,
         "domain": DOMAIN,
+        "max_steps": MAX_STEPS,
+        "task_ids": TASK_IDS or None,
+        "num_tasks_requested": None if TASK_IDS else NUM_TASKS,
         "num_sims": len(sims),
         "avg_reward": round(sum(rewards) / len(rewards), 4) if rewards else 0.0,
         "pass_1": round(successes / len(sims), 4) if sims else 0.0,
         "avg_steps": round(sum(steps) / len(steps), 2) if steps else None,
         "hit_step_limit": term.get("TerminationReason.MAX_STEPS", 0),
         "loops_detected": loops,
-        "auth_gates": gates,
+        "gates_total": gates_total,
+        "gates_by_name": gates_by_name,
+        "recovered": recovered,
+        "deadlocked": deadlocked,
+        "recovery_rate": recovery_rate,
+        "outcomes": outcomes,
         "avg_agent_cost": round(sum(costs) / len(costs), 6) if costs else 0.0,
         "termination": term,
     }
@@ -134,18 +153,42 @@ def compare():
     if not rows:
         print("No summaries found. Run the two agents first.")
         return
+
+    # Guard: an A/B is only meaningful if both arms ran the SAME conditions.
+    # (A stale pair -- baseline on `mock`, full on `retail` -- silently produced a
+    # nonsense comparison in v0.1.)
+    keys = ("model", "domain", "max_steps", "num_tasks_requested", "task_ids")
+    if len(rows) == 2:
+        diffs = [k for k in keys if rows[0].get(k) != rows[1].get(k)]
+        if diffs:
+            print("\n*** NOT COMPARABLE — the two runs used different conditions ***")
+            for k in diffs:
+                print(f"    {k}: baseline={rows[0].get(k)!r}  full={rows[1].get(k)!r}")
+            print("\nRe-run BOTH arms with identical settings before comparing.\n")
+            return
+
     cols = ["agent", "pass_1", "avg_reward", "avg_steps", "hit_step_limit",
-            "loops_detected", "auth_gates", "num_sims"]
+            "loops_detected", "gates_total", "recovered", "deadlocked",
+            "recovery_rate", "num_sims"]
     w = {c: max(len(c), *(len(str(r.get(c, ""))) for r in rows)) for c in cols}
     line = " | ".join(c.ljust(w[c]) for c in cols)
+    print(f"\nConditions: model={rows[0].get('model')} domain={rows[0].get('domain')} "
+          f"max_steps={rows[0].get('max_steps')} "
+          f"tasks={rows[0].get('task_ids') or rows[0].get('num_tasks_requested')}")
     print("\n" + line)
     print("-" * len(line))
     for r in rows:
         print(" | ".join(str(r.get(c, "")).ljust(w[c]) for c in cols))
-    print("\nNote: reward/pass measure end-to-end task success (hard for a 7B on "
-          "retail = floor effect).\nhit_step_limit / loops_detected / auth_gates "
-          "measure BEHAVIOR: the harness authenticates,\nstops looping, and flails "
-          "less — the intended effect, even before reward moves.")
+
+    for r in rows:
+        if r.get("gates_by_name"):
+            print(f"\n{r['agent']} gates: {json.dumps(r['gates_by_name'])}")
+
+    print("\nreward/pass       = end-to-end task success (the RQ1.1 oracle).")
+    print("gates_total       = actions the harness rejected.")
+    print("recovered         = the model then produced a VALID action (harness corrected it).")
+    print("deadlocked        = retry budget spent; fell back to a user-facing message.")
+    print("recovery_rate     = recovered / (recovered + deadlocked) -- the v0.2 headline.")
 
 
 if __name__ == "__main__":

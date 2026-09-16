@@ -68,12 +68,25 @@ AUTH_REQUEST_TEXT = (
 )
 
 
-def _attempted_auth(messages) -> bool:
-    """True if the agent has already tried to identify the user."""
+def _is_authenticated(messages) -> bool:
+    """True only if an authentication call actually SUCCEEDED.
+
+    The v0.1 version returned True as soon as the agent *attempted* an auth call,
+    so a single failed lookup (e.g. with a guessed email) permanently disarmed the
+    guardrail. We now require a non-error tool result for an auth call.
+    """
+    auth_call_ids = set()
     for m in messages:
         for c in (getattr(m, "tool_calls", None) or []):
             if getattr(c, "name", None) in AUTH_TOOLS:
-                return True
+                cid = getattr(c, "id", None)
+                if cid:
+                    auth_call_ids.add(cid)
+    for m in messages:
+        if getattr(m, "role", None) != "tool":
+            continue
+        if getattr(m, "id", None) in auth_call_ids and not getattr(m, "error", False):
+            return True
     return False
 
 
@@ -85,8 +98,8 @@ def proposes_write(assistant_message) -> bool:
 
 
 def should_gate_auth(messages, assistant_message) -> bool:
-    """Fire the guardrail: a write action is proposed before any authentication."""
-    return proposes_write(assistant_message) and not _attempted_auth(messages)
+    """Fire the guardrail: a write action is proposed before successful authentication."""
+    return proposes_write(assistant_message) and not _is_authenticated(messages)
 
 
 # --- L: conversation guardrails (fix the two observed failure modes) -----------
@@ -181,8 +194,13 @@ def gate_guessed_email(messages, assistant_message) -> bool:
 
 
 def gate_bad_order_id(messages, assistant_message) -> bool:
-    """A call uses an order id that was never returned by a prior tool result."""
-    known = _collect(messages, ("tool",), ORDER_RE)
+    """A call uses an order id that is grounded nowhere.
+
+    v0.1 only accepted ids returned by a tool, so an order id the *user* typed
+    ("cancel order #W1234") was wrongly blocked on the very first turn. An id the
+    user supplied is legitimately grounded.
+    """
+    known = _collect(messages, ("tool", "user"), ORDER_RE)
     for name, args in _calls(assistant_message):
         for v in args.values():
             if isinstance(v, str):
@@ -268,3 +286,101 @@ def compact(messages, keep_recent: int = 6, max_len: int = 240):
         else:
             out.append(m)
     return out
+
+
+# =============================================================================
+# Gate layer (v0.2)
+# =============================================================================
+# v0.1 defect: when a gate fired, the harness REPLACED the model's message with
+# text addressed to the *user*. The model never saw an error, so on the next turn
+# it proposed the same invalid action again — the gate blocked without correcting,
+# and the run deadlocked (53 of 103 turns were the same blocked email guess).
+#
+# v0.2: a gate returns FEEDBACK addressed to the *model*, delivered as a failed
+# tool result — the same channel a real tool error arrives on, which instruction-
+# tuned models are trained to recover from. The agent then regenerates. Only if
+# the model cannot produce a valid action within the retry budget do we fall back
+# to a user-facing message, so a run can never hang.
+
+from dataclasses import dataclass
+
+
+@dataclass
+class GateResult:
+    name: str          # which gate fired (the metric we count)
+    component: str     # "E" | "T" | "L" — which flag owns it (for the ablation)
+    feedback: str      # shown to the MODEL as a failed tool result -> it retries
+    fallback: str      # shown to the USER if the retry budget is exhausted
+    terminal: bool = False   # terminal gates are not retried; they end the turn
+    # T (tool subsetting): when the correct next action is to TALK to the user,
+    # regenerating with the tool list still attached lets a small model reach for
+    # a tool anyway -- observed repeatedly with qwen2.5:7b, which kept inventing
+    # emails through three rejections. Withdrawing the tools for the retry makes
+    # the correct action the only action available. This is the real subsetting
+    # mechanism of component T, applied exactly where grounding failed.
+    retry_without_tools: bool = False
+
+
+# --- feedback texts: imperative, addressed to the model, naming the next action -
+FB_GUESSED_EMAIL = (
+    "REJECTED by the tool registry: you called an authentication tool with an "
+    "email address the user never provided. Inventing an identifier is not "
+    "allowed. Do not call any tool now. Instead, reply to the user with a short "
+    "message asking for the email address on their account (or their full name "
+    "and zip code)."
+)
+FB_BAD_ORDER_ID = (
+    "REJECTED by the tool registry: the order id in your arguments was never "
+    "provided by the user and was never returned by a tool, so it is invented. "
+    "Do not guess order ids. Call get_user_details with the authenticated user id "
+    "to list that user's real orders, then use an order id from that result."
+)
+FB_FIRST_TURN = (
+    "REJECTED by policy: do not call a tool before greeting the user. Reply with "
+    "a short greeting that asks for the email address on their account and what "
+    "they would like to do."
+)
+FB_PREMATURE_GIVEUP = (
+    "REJECTED by policy: you may not transfer to a human before investigating. "
+    "Authenticate the user, then call get_order_details on the relevant order and "
+    "work the request step by step."
+)
+FB_AUTH = (
+    "REJECTED by policy: this action modifies the account, but the user has not "
+    "been successfully authenticated yet. Do not call a write tool now. Either "
+    "reply asking the user for the email on their account, or call "
+    "find_user_id_by_email with an email the user actually gave you."
+)
+
+
+def check_gates(cfg, messages, assistant_message):
+    """Return the GateResult for the first gate that fires, or None.
+
+    Order matters: terminal first, then grounding (T), then policy (L).
+    Each gate is owned by a component flag, so disabling that flag in the
+    leave-one-out ablation disables exactly these behaviors.
+    """
+    # E — terminal: the write already succeeded; stop calling tools and close out.
+    if cfg.E and gate_post_action(messages, assistant_message):
+        return GateResult("post_action_done", "E", "", DONE_TEXT, terminal=True)
+
+    # T — argument grounding.
+    if cfg.T:
+        if gate_guessed_email(messages, assistant_message):
+            return GateResult("guessed_email", "T", FB_GUESSED_EMAIL, EMAIL_GROUNDING_TEXT,
+                               retry_without_tools=True)
+        if gate_bad_order_id(messages, assistant_message):
+            return GateResult("bad_order_id", "T", FB_BAD_ORDER_ID, ORDER_GROUNDING_TEXT)
+
+    # L — policy guardrails.
+    if cfg.L:
+        if gate_first_turn(messages, assistant_message):
+            return GateResult("first_turn", "L", FB_FIRST_TURN, GREETING_TEXT,
+                               retry_without_tools=True)
+        if gate_premature_giveup(messages, assistant_message):
+            return GateResult("premature_giveup", "L", FB_PREMATURE_GIVEUP, NO_GIVEUP_TEXT)
+        if should_gate_auth(messages, assistant_message):
+            return GateResult("auth", "L", FB_AUTH, AUTH_REQUEST_TEXT,
+                               retry_without_tools=True)
+
+    return None
