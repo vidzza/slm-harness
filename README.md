@@ -1,74 +1,120 @@
-# Harness v0.1 — prototipo funcional (enchufado a τ-bench)
+# Harness v0.2 — prototipo funcional (enchufado a τ-bench)
 
 Prototipo del harness de la tesis, conectado a **τ-bench** como agente, corriendo
-contra modelos locales de **Ollama**. Permite testear el mismo modelo **con** y
-**sin** harness (baseline vs full) sobre las mismas tareas.
+contra modelos locales de **Ollama** ($0). Permite testear el mismo modelo **con** y
+**sin** harness (baseline vs full) sobre las mismas tareas, y la ablación
+leave-one-out por componente.
 
-## Qué es cada archivo
-- `config.py` — los 6 flags del harness (E, T, C, S, L, V) + presets `baseline`, `full`, `minus_*` (leave-one-out) y `ABLATION_SET`.
-- `components.py` — la lógica de los componentes (v0.1):
-  - **C** (context manager): inyecta notas de operación reutilizables + **compacta** observaciones viejas para no saturar la ventana.
-  - **E** (execution loop): **detecta acciones repetidas** e inyecta un aviso de "no repitas".
-  - **T** (tool registry): recordatorio de los nombres de herramientas (sin quitar herramientas en v0.1, para no romper tareas).
-  - **L/V**: logging por turno a JSONL.
-- `agent.py` — `HarnessAgent` (subclase del agente de τ-bench). Con todos los flags off = agente base (baseline); con flags on = harness. Se registra como agente de τ-bench vía `make_factory`.
-- `pilot.py` — corre el A/B (baseline vs full) y saca métricas.
+## Arquitectura
+
+```
+τ-bench (entorno: tareas, tools, base de datos, oráculo)
+   │
+   └─ HarnessAgent  ← nuestro agente; subclase de LLMAgent
+        ├─ system_prompt        : C inyecta notas de operación · T inyecta tools
+        └─ _generate_next_message
+             ├─ C  compacta observaciones viejas
+             ├─ E  detecta acción repetida → nudge
+             ├─ generate() ──► modelo (Ollama)
+             ├─ check_gates()  ← T y L revisan la acción propuesta
+             │     └─ si rechaza: feedback al MODELO como tool fallido → regenera
+             └─ L/V  log JSONL por turno
+```
+
+**Por qué el baseline es válido:** `HarnessAgent` solo sobrescribe dos métodos.
+Con todos los flags en off es *idénticamente* el `LLMAgent` de τ-bench — el
+baseline no es un agente escrito por nosotros.
+
+## Archivos
+- `config.py` — los 6 flags (E, T, C, S, L, V) + presets `baseline`, `full`, `minus_*` y `ABLATION_SET`.
+- `components.py` — la lógica de los componentes y la **capa de gates**.
+- `agent.py` — `HarnessAgent` + el bucle de generación/rechazo/reintento.
+- `pilot.py` — corre el A/B y saca métricas.
 - `runs/` — salidas: `summary_*.json`, `turns_*.jsonl`.
 
-## Cómo correr (con el venv de τ-bench, Python 3.12)
+## Los gates (el mecanismo central)
+
+Un gate inspecciona la acción propuesta **antes** de que salga. Si la rechaza, el
+harness le devuelve al modelo un **resultado de tool fallido** explicando qué
+hizo mal, y el modelo **regenera** (hasta 2 reintentos).
+
+| Gate | Componente | Dispara cuando |
+|---|---|---|
+| `post_action_done` | E | ya hubo un write exitoso y sigue llamando tools → `###STOP###` |
+| `guessed_email` | T | autentica con un email que el usuario nunca dio |
+| `bad_order_id` | T | usa un `#W...` que nadie proporcionó ni devolvió |
+| `first_turn` | L | primera acción es tool call en vez de saludar |
+| `premature_giveup` | L | `transfer_to_human_agents` sin haber hecho lookup |
+| `auth` | L | acción de escritura sin autenticación exitosa |
+
+**Tool subsetting (T).** Cuando la acción correcta es *hablarle al usuario*
+(`guessed_email`, `first_turn`, `auth`), el reintento se genera **sin la lista de
+tools**. Sin esto el modelo vuelve a alcanzar una tool aunque el feedback le diga
+que no: con `qwen2.5:7b` seguía inventando emails a través de 3 rechazos. Con
+subsetting, la acción correcta es la única disponible.
+
+## Cómo correr
+
 ```bash
 cd /Users/alejandrorodriguezloya/Documents/thesis
-export HARNESS_NUM_TASKS=2 HARNESS_MAX_STEPS=30 HARNESS_MODEL=ollama/qwen2.5-coder:7b
+export HARNESS_MODEL=ollama/qwen2.5:7b HARNESS_DOMAIN=retail
+export HARNESS_NUM_TASKS=5 HARNESS_MAX_STEPS=30
 external/tau2-bench/.venv/bin/python harness/pilot.py run harness_baseline
 external/tau2-bench/.venv/bin/python harness/pilot.py run harness_full
 external/tau2-bench/.venv/bin/python harness/pilot.py compare
 ```
-Variables: `HARNESS_MODEL` (cualquier modelo de Ollama con `ollama/<nombre>`),
-`HARNESS_DOMAIN` (retail/airline/mock/…), `HARNESS_NUM_TASKS`, `HARNESS_MAX_STEPS`.
 
-## Resultado del primer test (v0.1, 2026-09-03)
-Dominio `retail`, modelo `qwen2.5-coder:7b`, 2 tareas.
+Variables: `HARNESS_MODEL` (`ollama/<nombre>`), `HARNESS_DOMAIN`
+(retail/airline/mock/telecom), `HARNESS_NUM_TASKS`, `HARNESS_MAX_STEPS`,
+`HARNESS_TASK_IDS` (ids específicos, sobreescribe NUM_TASKS).
 
-| agente | pass^1 | avg_reward | avg_steps | loops detectados |
-|---|---|---|---|---|
-| baseline (16 pasos) | 0.0 | 0.0 | 9.0 | — |
-| full (16 pasos)     | 0.0 | 0.0 | 9.0 | 10 |
-| baseline (30 pasos) | 0.0 | 0.0 | 16.0 | — |
-| full (30 pasos)     | 0.0 | 0.0 | 16.0 | 24 |
+**Los dos brazos deben correrse con las mismas variables.** `compare` se niega a
+imprimir la tabla si detecta condiciones distintas.
 
-**Lectura honesta:**
-1. **El pipeline funciona end-to-end**: harness v0.1 enchufado a τ-bench, corriendo local, gratis, con métricas.
-2. **Floor effect confirmado** (lo predijo `TASK_DESIGN.md`): las tareas de retail son demasiado difíciles para un 7B → falla **con y sin** harness (reward 0), así que aún **no hay señal en el reward**.
-3. **El harness SÍ está activo**: el componente E (loop control) detectó **24 acciones repetidas** — evidencia de que el modelo pequeño entra en bucles y el harness lo caza.
+Modelos disponibles localmente: `qwen2.5:7b`, `llama3.1:8b`, `phi4-mini`
+(los tres de la tesis) + `qwen3:8b`, `qwen2.5-coder:7b`.
 
-### Resultado principal v0.1 — modelo instruct + guardrail de auth (`qwen2.5:7b`, 5 tareas retail)
+## Métricas del log de turnos
 
-Diagnóstico del fallo del baseline (visto en los logs): va **directo** a `exchange_delivered_order_items` con **IDs inventados**, sin autenticar ni buscar el pedido → falla → se **rinde** con `transfer_to_human_agents`.
+Cada turno emite un registro JSONL con:
+- `gates_fired` — qué gates rechazaron acciones en ese turno
+- `outcome` — `clean` (válida a la primera) · `recovered` (rechazada y luego
+  corregida por el modelo) · `fallback` (agotó reintentos) · `terminal` (E cerró)
+- `attempts` — cuántas generaciones tomó
+- `repeat_detected` — E detectó acción repetida
 
-Mejoras aplicadas al harness: notas de operación reforzadas (C) + **guardrail de autenticación (L)** que bloquea cualquier acción de escritura si el usuario no fue autenticado y obliga a pedir el email.
+`recovery_rate = recovered / (recovered + fallback)` es la métrica central de
+v0.2: de las veces que el harness rechazó una acción, cuántas terminaron en una
+acción válida.
 
-| agente | pass¹ | reward | pasos prom. | topó límite | loops detectados | auth bloqueadas |
-|---|---|---|---|---|---|---|
-| **baseline** | 0.0 | 0.0 | 16.0 | **5/5** | 0 | 0 |
-| **full harness** | 0.0 | 0.0 | **13.2** | **4/5** | **30** | **4** |
+## Qué cambió de v0.1 a v0.2 (y por qué importa)
 
-**Lectura:**
-- **Reward/pass siguen en 0** (floor effect: completar un *exchange* de retail de punta a punta excede a un 7B).
-- **Pero el harness funciona y se nota en números:**
-  - **Autenticación forzada:** el guardrail bloqueó **4** intentos de acción sin autenticar y obligó a pedir el email (el baseline nunca autentica).
-  - **Menos bucles / menos desperdicio:** detectó **30** acciones repetidas; pasos promedio **16 → 13.2**.
-  - **Menos "flailing":** el baseline agota el límite en **5/5** tareas; el full baja a **4/5** (una termina de forma natural).
+v0.1 se reportó como funcional, pero al leer los logs tenía cuatro defectos:
 
-**Conclusión v0.1:** prototipo **funcional** y harness que **cambia el comportamiento del modelo pequeño en la dirección correcta, de forma cuantificada** (autentica, deja de repetirse, desperdicia menos pasos). Falta cruzar el umbral de **reward**, que requiere atacar el floor effect.
+1. **Los gates bloqueaban sin corregir.** El rechazo reemplazaba la respuesta con
+   texto dirigido al *usuario*; el modelo nunca veía un error y reintentaba lo
+   mismo. En un log de 103 turnos, **53 fueron el mismo bloqueo de email**. No era
+   un harness funcionando: era un deadlock.
+2. **El guardrail de auth estaba desarmado.** `_attempted_auth` daba por
+   autenticado un intento *fallido*, así que un solo email inventado lo apagaba
+   para el resto de la corrida.
+3. **Grounding con falso positivo.** `bad_order_id` bloqueaba order ids que el
+   **usuario había escrito en el chat** — comportamiento correcto, castigado.
+4. **Métrica mal nombrada.** `auth_gates` contaba *cualquier* gate.
 
-### Siguiente paso para señal en reward (discusión de la junta)
-- Tareas más fáciles (ids específicos tipo *cancelar pedido pendiente*, o dominio `mock`), y/o subir `max_steps`.
-- Un componente de **planning (E)** más fuerte que imponga el orden autenticar→buscar→verificar→confirmar.
-- Probar los otros modelos instruct (Llama-3.1-8B, Phi-4-mini) y ampliar N/K.
-- Luego: ablación leave-one-out (RQ2) y por tamaño de modelo (H1).
+En v0.2 el rechazo viaja por el canal del que un modelo instruct sabe
+recuperarse. Efecto medido en una tarea de retail con `qwen2.5:7b`:
+**`recovery_rate` 0.0 → 1.0**, `deadlocked` 2 → 0.
 
-## Limitaciones de v0.1 (a mejorar)
-- T no hace subsetting real todavía (solo recordatorio) para no romper tareas.
-- S es mínimo en τ-bench (no hay workspace de archivos); su valor se verá mejor en tareas tipo pipeline.
-- El guardrail de auth es específico de retail (hardcode de nombres de tools); generalizarlo por dominio.
-- Muestra chica (5 tareas) — es un piloto, no evidencia final.
+### Hallazgo para la tesis
+Que un guardrail *bloquee* no basta: **un guardrail que solo bloquea produce
+deadlock en modelos pequeños**. Lo que funciona es rechazar + explicar por el
+canal de error + restringir el espacio de acciones (subsetting). Esto es
+directamente un resultado de RQ2 (qué mecanismo del componente importa), no solo
+una nota de implementación.
+
+## Limitaciones actuales
+- **S** es mínimo en τ-bench (no hay filesystem); su valor se vería en tareas tipo pipeline.
+- Los gates son **específicos de retail** (nombres de tools hardcodeados); generalizar por dominio.
+- El usuario simulado corre con el **mismo modelo pequeño**, lo que introduce un confound (decisión pendiente con la asesora).
+- Muestra chica — es un piloto, no evidencia final.

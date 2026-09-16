@@ -2,9 +2,11 @@
 using tau2-bench tasks against a local Ollama model.
 
 Usage (with the tau2 venv python):
-    python harness/pilot.py run harness_baseline
+    python harness/pilot.py run harness_baseline   # one configuration
     python harness/pilot.py run harness_full
-    python harness/pilot.py compare
+    python harness/pilot.py compare                # RQ1: baseline vs full
+    python harness/pilot.py ablate                 # RQ2: the whole leave-one-out set
+    python harness/pilot.py report                 # re-print the ablation table
 
 Env overrides: HARNESS_MODEL, HARNESS_DOMAIN, HARNESS_NUM_TASKS, HARNESS_MAX_STEPS
 """
@@ -31,9 +33,14 @@ RUNS_DIR = os.path.join(HERE, "runs")
 os.makedirs(RUNS_DIR, exist_ok=True)
 
 
+# Every configuration of the ablation is registered as its own tau2 agent:
+# baseline + full (RQ1) and the five leave-one-out configs (RQ2).
+AGENTS = {f"harness_{p}": p for p in HarnessConfig.ABLATION_SET_NAMES}
+
+
 def _register_agents():
     from tau2.registry import registry
-    for name, preset in (("harness_baseline", "baseline"), ("harness_full", "full")):
+    for name, preset in AGENTS.items():
         if registry.get_agent_factory(name) is None:
             registry.register_agent_factory(
                 make_factory(HarnessConfig.preset(preset), RUNS_DIR), name
@@ -191,11 +198,60 @@ def compare():
     print("recovery_rate     = recovered / (recovered + deadlocked) -- the v0.2 headline.")
 
 
+def ablate():
+    """Run the full ablation set (RQ1 + RQ2) under one fixed set of conditions."""
+    for name in AGENTS:
+        print(f"\n{'='*70}\n{name}\n{'='*70}", flush=True)
+        run(name)
+    ablation_report()
+
+
+def ablation_report():
+    """Marginal contribution of each component: full minus each leave-one-out."""
+    rows = {}
+    for name in AGENTS:
+        p = os.path.join(RUNS_DIR, f"summary_{name}.json")
+        if os.path.exists(p):
+            rows[name] = json.load(open(p))
+    full = rows.get("harness_full")
+    base = rows.get("harness_baseline")
+    if not full:
+        print("No full-harness summary yet; run the ablation first.")
+        return
+
+    print("\n=== ABLATION (RQ2): marginal contribution of each component ===")
+    print("Each row removes ONE component from the full harness. A DROP vs full")
+    print("means that component was carrying the result.\n")
+    cols = ["config", "pass_1", "avg_reward", "avg_steps", "recovery_rate", "gates_total"]
+    w = {c: max(len(c), 12) for c in cols}
+    print(" | ".join(c.ljust(w[c]) for c in cols))
+    print("-" * (sum(w.values()) + 3 * (len(cols) - 1)))
+    order = ["harness_baseline", "harness_full"] + [
+        f"harness_minus_{c}" for c in ("C", "T", "E", "S", "L")
+    ]
+    for name in order:
+        r = rows.get(name)
+        if not r:
+            continue
+        vals = [name.replace("harness_", "")] + [str(r.get(c, "")) for c in cols[1:]]
+        print(" | ".join(v.ljust(w[c]) for v, c in zip(vals, cols)))
+
+    if base:
+        print(f"\nRQ1 (baseline -> full): pass^1 {base.get('pass_1')} -> {full.get('pass_1')}, "
+              f"steps {base.get('avg_steps')} -> {full.get('avg_steps')}")
+    print("\nRQ2: compare each minus_X row against full. The larger the degradation,")
+    print("the larger that component's marginal contribution.")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "compare"
     if cmd == "run":
         run(sys.argv[2])
     elif cmd == "compare":
         compare()
+    elif cmd == "ablate":
+        ablate()
+    elif cmd == "report":
+        ablation_report()
     else:
         print(__doc__)

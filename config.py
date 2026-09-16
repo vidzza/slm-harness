@@ -45,3 +45,4 @@ class HarnessConfig:
 
 # The ablation set used for the baseline-vs-full (RQ1) and leave-one-out (RQ2) study.
 ABLATION_SET = ["baseline", "full", "minus_C", "minus_T", "minus_E", "minus_S", "minus_L"]
+HarnessConfig.ABLATION_SET_NAMES = ABLATION_SET
