@@ -29,6 +29,9 @@ Follow this procedure strictly:
 6. Do NOT transfer to a human agent unless the policy explicitly requires it or
    the user asks. Giving up early is a failure; work the problem step by step.
 7. When the task is complete, tell the user clearly and stop.
+8. When you send a message to the user, write PLAIN TEXT only. Do not wrap it in
+   JSON, do not emit {"message": ...}, and never prefix it with a role label.
+   JSON formatting applies to tool arguments, not to what the user reads.
 </operating_tips>""".strip()
 
 # --- T: a reminder of available tool names (no removal in v0.1) ----------------
@@ -153,8 +156,21 @@ def gate_premature_giveup(messages, assistant_message) -> bool:
 # The core failure: the model invents emails ("user@example.com") and order ids
 # ("#W0000001") instead of obtaining them. Grounding blocks any tool call whose
 # id-like arguments were never provided by the user or returned by a tool.
-ORDER_RE = re.compile(r"#W\d+")
-EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+# Grounding patterns. Both are matched against free-form conversation text, so
+# they must not absorb sentence punctuation: an email captured from "my email is
+# a@b.com." as "a@b.com." never equals the "a@b.com" the model then passes as an
+# argument, and the guardrail rejects the CORRECT action. That false positive
+# accounted for 37 of 41 rejections in a pilot run and stalled the agent in an
+# ask-for-email loop.
+ORDER_RE = re.compile(r"#[A-Za-z]{0,2}\d{3,}")     # #W1234567 and malformed variants
+EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def _norm(v: str) -> str:
+    """Normalize an identifier for comparison: strip trailing punctuation/space,
+    lowercase. Applied to BOTH sides so conversational text and tool arguments
+    are compared on equal terms."""
+    return v.strip().rstrip(".,;:!?)»\"'").lower()
 
 ORDER_GROUNDING_TEXT = (
     "You referenced an order id you have not looked up — do NOT guess order ids. "
@@ -168,12 +184,13 @@ EMAIL_GROUNDING_TEXT = (
 
 
 def _collect(messages, roles, regex):
+    """Every identifier of this kind that the agent has legitimately observed."""
     vals = set()
     for m in messages:
         if getattr(m, "role", None) in roles:
             c = getattr(m, "content", None)
             if isinstance(c, str):
-                vals.update(regex.findall(c))
+                vals.update(_norm(v) for v in regex.findall(c))
     return vals
 
 
@@ -188,7 +205,8 @@ def gate_guessed_email(messages, assistant_message) -> bool:
     for name, args in _calls(assistant_message):
         if name in AUTH_TOOLS:
             for v in args.values():
-                if isinstance(v, str) and EMAIL_RE.fullmatch(v) and v not in known:
+                if isinstance(v, str) and EMAIL_RE.fullmatch(v.strip()) \
+                        and _norm(v) not in known:
                     return True
     return False
 
@@ -205,7 +223,7 @@ def gate_bad_order_id(messages, assistant_message) -> bool:
         for v in args.values():
             if isinstance(v, str):
                 for oid in ORDER_RE.findall(v):
-                    if oid not in known:
+                    if _norm(oid) not in known:
                         return True
     return False
 

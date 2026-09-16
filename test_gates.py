@@ -72,6 +72,28 @@ for hist, msg in [(hist_greeted + [user("h")], asst(call("find_user_id_by_email"
                   ([user("hi")], asst(call("get_user_details", user_id="u1")))]:
     check("baseline gates nothing", gname(base, hist, msg), None)
 
+print("\n[4b] Grounding survives ordinary sentence punctuation")
+# Regression: a greedy regex captured the sentence's trailing period, so the
+# email the user actually gave never matched the argument and the CORRECT action
+# was rejected -- 37 of 41 rejections in one pilot run.
+for text, arg, label in [
+    ("my email is a.b@x.com.",          "a.b@x.com",  "trailing period"),
+    ("sure, a.b@x.com!",                "a.b@x.com",  "exclamation"),
+    ("it is A.B@X.COM",                 "a.b@x.com",  "different case"),
+    ("here: a.b@x.com, thanks",         "a.b@x.com",  "comma"),
+]:
+    check(f"email w/ {label} accepted", gname(full, hist_greeted + [user(text)],
+          asst(call("find_user_id_by_email", email=arg))), None)
+check("genuinely invented email still gated",
+      gname(full, hist_greeted + [user("my email is a.b@x.com.")],
+            asst(call("find_user_id_by_email", email="other@z.com"))), "guessed_email")
+check("order id w/ trailing period accepted",
+      gname(full, hist_greeted + [user("cancel #W123.")],
+            asst(call("get_order_details", order_id="#W123"))), None)
+check("malformed invented order id gated",
+      gname(full, hist_greeted, asst(call("get_order_details", order_id="#1234567890"))),
+      "bad_order_id")
+
 print("\n[5] Every preset builds and flips exactly one flag")
 for name in ABLATION_SET:
     cfg = HarnessConfig.preset(name)
