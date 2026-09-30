@@ -108,7 +108,7 @@ def make_harness_agent_class(VanillaAgent):
 
         def _check(self, action):
             """T then L. Returns (gate_name, feedback) or None."""
-            obs = self.observations[-1]
+            obs = self.profile.current_view(self.observations)
             if self.cfg.T:
                 ok, obj = self.profile.parse(action)
                 if not ok:

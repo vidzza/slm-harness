@@ -101,7 +101,7 @@ def precondition_violation(action, observation):
 
 def state_summary(observations, failed_actions):
     """Compact state for the state store (S): what is known now, not the whole history."""
-    last = observations[-1] if observations else ""
+    last = current_view(observations)
     held = carrying(last)
     seen = []
     for obs in observations:
@@ -131,3 +131,20 @@ FAILURE_MARKERS = (
 
 def action_failed(observation):
     return any(m in observation for m in FAILURE_MARKERS)
+
+
+NON_VIEW_PREFIXES = ("You can take the following actions",)
+
+
+def current_view(observations):
+    """The latest observation that describes the surroundings.
+
+    After a failed action the environment returns only an error message
+    ("The action is not recognized", "No change in state.") and the agent's
+    view is unchanged, so checks must use the last real description. Using the
+    error message caused 6 false-positive rejections in the v2 112-task run.
+    """
+    for obs in reversed(observations):
+        if not action_failed(obs) and not obs.startswith(NON_VIEW_PREFIXES):
+            return obs
+    return observations[-1] if observations else ""

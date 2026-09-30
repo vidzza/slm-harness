@@ -213,3 +213,10 @@ def test_T_repairs_drop_with_an_object(classes):
     obs = OBS_BALL.replace("You are not carrying anything.", "You are carrying a blue key.")
     h, _ = make(classes, "full", ["drop blue key 1"], obs=obs)
     assert h.run()[1] == "drop"
+
+
+def test_T_grounds_against_last_view_after_a_failed_action(classes):
+    h, llm = make(classes, "full", ["go to red ball 1"])
+    h.update("walk north", "The action is not recognized. Please check valid actions.")
+    assert h.run()[1] == "go to red ball 1"
+    assert len(llm.prompts) == 1
