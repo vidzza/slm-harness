@@ -9,13 +9,14 @@ This is the research code for the master's thesis *Harness-Based Architectures
 for Small Language Model Agents* (Alejandro Rodriguez, University of Texas at El
 Paso). It is a research prototype at the pilot stage, not a finished tool.
 
-> **Status (2026-09-29).** The harness runs end-to-end on one domain
-> (τ²-bench `retail`) with one model (Qwen2.5-7B via Ollama). On a 6-task
-> pilot it completed one task the unharnessed agent could not; on the full set
-> of 20 single-action tasks **neither arm completed any task**. What the harness
-> changes reliably is *behavior* — far fewer give-up attempts, more lookups and
-> write attempts, clean termination — not task success yet. Details and caveats
-> are in [Results so far](#results-so-far).
+> **Status (2026-09-29): being rebuilt.** The code in this repository is the
+> pilot prototype, which ran on τ²-bench `retail` with Qwen2.5-7B. **τ²-bench is
+> no longer used**: its score is binary, its customer is simulated by a second
+> language model, and the prototype's checks are hard-coded to that one domain.
+> The harness is being rebuilt around [AgentBoard](https://github.com/hkust-nlp/AgentBoard),
+> whose *progress rate* shows how far an agent gets inside a task even when it
+> fails. The pilot state is tagged `v0.2-tau2-pilot`; its results are kept below
+> and in [`results/`](results/) as a record of what was learned.
 
 ---
 
@@ -105,7 +106,7 @@ the right next step is to talk to the user, the retry is generated without the
 tool list, so the model cannot reach for a tool again. `recovery_rate` counts
 how often a rejection is followed by a valid action.
 
-## Results so far
+## Pilot results (τ²-bench, discontinued)
 
 All runs: τ²-bench `retail`, `ollama/qwen2.5:7b` for both the agent and the
 simulated user, temperature 0, one trial, 25-step limit. Raw τ²-bench output and
@@ -149,7 +150,7 @@ write action (`scripts/select_tasks.py 1`).
   measurement (two runs ended with `user_stop`; one ended when an Ollama
   request timed out after 600 s).
 
-### Known issues
+### Known issues found in the pilot
 
 1. **Email-request loop (induced by the harness).** When `guessed_email`
    rejects an invented email, the model's retry asks the user for their email.
@@ -157,11 +158,11 @@ write action (`scripts/select_tasks.py 1`).
    by name and zip code instead), and the agent keeps asking: 12 times in task
    36, 9 times in tasks 83 and 105. This is the same kind of problem as the
    original livelock — a correction that points to a step the conversation
-   cannot provide — and is the first thing to investigate.
+   cannot provide — and the rebuild must avoid it.
 2. **S is a no-op** (see above).
 3. **Retail-specific gates.** The harness cannot yet run on another domain.
 
-## Installation
+## Installation (pilot)
 
 Requires [uv](https://github.com/astral-sh/uv), git, and
 [Ollama](https://ollama.com) with the models pulled
@@ -174,7 +175,7 @@ source .venv/bin/activate
 python tests/test_gates.py     # 38 checks, no model or network needed
 ```
 
-## Running
+## Running the pilot
 
 ```bash
 export HARNESS_MODEL=ollama/qwen2.5:7b HARNESS_DOMAIN=retail HARNESS_MAX_STEPS=25
@@ -209,13 +210,16 @@ results/            raw output of the pilot runs reported above
 
 ## Next steps
 
-1. Investigate the email-request loop.
-2. Move the retail-specific details (tool names, identifier formats, policy
-   order) out of the mechanisms, so the same harness can run on other domains.
-3. Connect [AgentBoard](https://github.com/hkust-nlp/AgentBoard), whose
-   *progress rate* measures how far an agent gets in a task it does not
-   finish, and check that its baseline reproduces the published numbers.
-4. Compare small models against a larger one (Qwen2.5-14B) on the same tasks,
+The next version is a rebuild, not an extension of the pilot:
+
+1. Connect AgentBoard to local models served by Ollama and check that its
+   stock agent reproduces the published numbers for a model both evaluations
+   share (Llama-3 8B).
+2. Rebuild the components against AgentBoard's environments, keeping what the
+   pilot taught: a rejection must tell the model how to fix the action, a check
+   that rejects correct actions is worse than no check, and each component must
+   switch off cleanly for the ablation.
+3. Compare small models against a larger one (Qwen2.5-14B) on the same tasks,
    then run the ablation.
 
 ## References
