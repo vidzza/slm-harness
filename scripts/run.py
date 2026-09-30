@@ -50,6 +50,9 @@ def main():
     p.add_argument("--ids", default=None, help="e.g. 0-27 or 0,4,8 (default: all)")
     p.add_argument("--out", default=None)
     p.add_argument("--ctx", type=int, default=8192, help="context window passed to Ollama")
+    p.add_argument("--prompt-format", default="chat", choices=["chat", "agentboard"],
+                   help="agentboard = exact prompt string of AgentBoard's vLLM wrapper "
+                        "(for reproducing published results)")
     args = p.parse_args()
 
     cfg = HarnessConfig.preset(args.config)
@@ -58,8 +61,10 @@ def main():
     for f in ("trace.jsonl", "examples.jsonl"):
         (out / f).unlink(missing_ok=True)
 
-    llm = OllamaLLM(model=args.model, context_length=args.ctx, **ab.LLM)
     ab.setup()
+    from prompts.prompt_template import prompt_templates   # AgentBoard's templates
+    llm = OllamaLLM(model=args.model, context_length=args.ctx, prompt_format=args.prompt_format,
+                    templates=prompt_templates, **ab.LLM)
     Agent = __import__("slm_harness.agent", fromlist=["x"]).make_harness_agent_class(
         ab.vanilla_agent_class())
     agent = Agent(llm, cfg, PROFILES[args.env], trace_path=str(out / "trace.jsonl"),
@@ -81,7 +86,8 @@ def main():
         "ids": ids, **ab.summarize(rows),
         "llm_calls": llm.calls, "prompt_tokens": llm.prompt_tokens,
         "completion_tokens": llm.completion_tokens, "seconds": round(elapsed, 1),
-        "settings": {"llm": ab.LLM, "agent": ab.AGENT, "run": ab.RUN, "num_ctx": args.ctx},
+        "settings": {"llm": ab.LLM, "agent": ab.AGENT, "run": ab.RUN, "num_ctx": args.ctx,
+                     "prompt_format": args.prompt_format},
     }
     with open(out / "summary.json", "w") as f:
         json.dump(summary, f, indent=2)

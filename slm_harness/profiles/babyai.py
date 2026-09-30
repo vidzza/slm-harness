@@ -12,7 +12,8 @@ NAME = "babyai"
 
 COLORS = r"(?:red|green|blue|purple|yellow|grey)"
 KINDS = r"(?:ball|box|key|door)"
-OBJ = rf"{COLORS} {KINDS} \d+"
+# Doors carry their state in their name: "red closed door 1", "blue locked door 2".
+OBJ = rf"{COLORS} (?:(?:open |closed |locked )?door|ball|box|key) \d+"
 
 # The instruction lists these commands; "check valid actions" is the help
 # command the benchmark adds to every prompt.
@@ -20,14 +21,20 @@ ACTION_PATTERNS = [
     r"turn left", r"turn right", r"move forward", r"drop", r"toggle",
     r"check valid actions", r"check available actions",
     rf"go to (?P<obj>{OBJ})",
-    rf"pick up (?P<obj>{OBJ})",
-    rf"go through (?P<obj>{COLORS} door \d+)",
-    rf"toggle and go through (?P<obj>{COLORS} door \d+)",
+    rf"(?:pick up|pickup) (?P<obj>{OBJ})",
+    rf"go through (?P<obj>{COLORS} (?:open |closed |locked )?door \d+)",
+    rf"toggle and go through (?P<obj>{COLORS} (?:open |closed |locked )?door \d+)",
 ]
 _ACTION_RES = [re.compile(p + r"$") for p in ACTION_PATTERNS]
 
 OBJ_RE = re.compile(OBJ)
 CARRYING_RE = re.compile(rf"You are carrying (?:a |an |the )?({COLORS} {KINDS})")
+
+# Benchmark quirk: the task instruction tells the model to write
+# "pick up <obj> <id>", but the environment only accepts "pickup <obj> <id>"
+# (the spelling it shows after "check valid actions"). T sends the spelling the
+# environment accepts. This is reported separately from the other effects.
+QUIRK_REWRITES = [(re.compile(r"^pick up "), "pickup ")]
 
 # Short, generic operating notes (component C). They restate the rules of the
 # task; they contain no solution and nothing specific to a task instance.
@@ -44,6 +51,14 @@ OPERATING_NOTES = (
 
 def normalize(action):
     return " ".join(action.lower().strip().strip(".").split())
+
+
+def canonical(action):
+    """The spelling the environment accepts for a well-formed action."""
+    a = normalize(action)
+    for rx, repl in QUIRK_REWRITES:
+        a = rx.sub(repl, a)
+    return a
 
 
 def parse(action):
@@ -69,7 +84,7 @@ def precondition_violation(action, observation):
     """Rules the environment enforces, checked before the step is spent (L)."""
     a = normalize(action)
     held = carrying(observation)
-    if a.startswith("pick up") and held:
+    if (a.startswith("pick up") or a.startswith("pickup")) and held:
         return (f"you are already carrying the {held}. Drop it first "
                 "(action: drop) before picking up something else.")
     if a == "drop" and "You are not carrying anything" in observation:

@@ -6,9 +6,17 @@ This class provides exactly that on top of Ollama's chat endpoint, so the
 benchmark's own agent (VanillaAgent) runs unchanged against a local model.
 
 Fidelity note: AgentBoard's vLLM wrapper, which produced the published numbers
-for open models, appends one sentence to the system message. We append the same
-sentence (VLLM_SYSTEM_SUFFIX). What differs is the chat template: vLLM used
-AgentBoard's own templates, Ollama uses the model's native one.
+for open models, appends one sentence to the system message and formats the
+prompt with AgentBoard's own templates (prompts/prompt_template.py). Two prompt
+formats are offered:
+
+  "agentboard"  the exact string vLLM received, sent to Ollama in raw mode.
+                Use it to reproduce published results (models AgentBoard
+                evaluated: mistral, llama, vicuna, ...).
+  "chat"        Ollama's chat endpoint with the model's native template. Used
+                for models AgentBoard did not evaluate (e.g. Qwen2.5).
+
+Both append the same system sentence (VLLM_SYSTEM_SUFFIX).
 """
 import json
 import time
@@ -25,7 +33,7 @@ VLLM_SYSTEM_SUFFIX = (
 class OllamaLLM:
     def __init__(self, model="qwen2.5:7b", temperature=0.0, max_tokens=100,
                  context_length=8192, stop=None, host="http://localhost:11434",
-                 timeout=300, max_retries=3):
+                 timeout=300, max_retries=3, prompt_format="chat", templates=None):
         self.model = model
         self.engine = model          # VanillaAgent reads .engine
         self.temperature = temperature
@@ -36,10 +44,43 @@ class OllamaLLM:
         self.timeout = timeout
         self.max_retries = max_retries
         self._enc = tiktoken.get_encoding("cl100k_base")
+        self.prompt_format = prompt_format
+        self.templates = templates or {}
         # usage counters, read by the evaluation interface
         self.calls = 0
         self.prompt_tokens = 0
         self.completion_tokens = 0
+
+    def agentboard_prompt(self, system_message, prompt):
+        """Same logic as AgentBoard's VLLM.make_prompt (llm/vllm.py)."""
+        system_message = system_message + VLLM_SYSTEM_SUFFIX
+        name = self.model.lower()
+        for key in ("codellama-13b", "codellama-34b", "llama", "lemur", "vicuna",
+                    "deepseek", "mistral"):
+            if key in name:
+                return self.templates[key].format(system_prompt=system_message,
+                                                  prompt=prompt).strip()
+        raise ValueError(f"AgentBoard has no prompt template for {self.model}")
+
+    def _options(self):
+        return {"temperature": self.temperature, "num_predict": self.max_tokens,
+                "num_ctx": self.context_length, "stop": self.stop, "seed": 0}
+
+    def _post(self, path, payload):
+        req = urllib.request.Request(f"{self.host}{path}", data=json.dumps(payload).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            out = json.loads(r.read())
+        self.calls += 1
+        self.prompt_tokens += out.get("prompt_eval_count", 0) or 0
+        self.completion_tokens += out.get("eval_count", 0) or 0
+        return out
+
+    def _raw(self, full_prompt):
+        out = self._post("/api/generate", {"model": self.model, "prompt": full_prompt,
+                                           "raw": True, "stream": False,
+                                           "options": self._options()})
+        return out["response"]
 
     def _chat(self, messages):
         body = json.dumps({
@@ -65,13 +106,18 @@ class OllamaLLM:
 
     def generate(self, system_message, prompt):
         """Return (success, text), as AgentBoard's LLM classes do."""
+        if self.prompt_format == "agentboard":
+            full = self.agentboard_prompt(system_message, prompt)
+            call = lambda: self._raw(full)
+        else:
+            call = None
         messages = [
             {"role": "system", "content": system_message + VLLM_SYSTEM_SUFFIX},
             {"role": "user", "content": prompt},
         ]
         for attempt in range(self.max_retries):
             try:
-                return True, self._chat(messages)
+                return True, (call() if call else self._chat(messages))
             except Exception as e:  # network / server errors: retry, then give up
                 if attempt == self.max_retries - 1:
                     print(f"[OllamaLLM] giving up after {self.max_retries} attempts: {e}")

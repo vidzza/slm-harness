@@ -8,8 +8,9 @@ Components, each owned by one flag in HarnessConfig:
   C  context   operating notes in the system message; compaction of history
   S  state     a short state summary (carrying, objects seen, visible now,
                recent failures) placed right before the action slot
-  E  loop      detects actions that repeat without changing the observation
-               and adds a note asking for a different action
+  E  loop      detects the agent going in circles -- the current observation
+               already appeared in the last few steps, or the same action just
+               failed twice -- and adds a note asking for a different action
   T  tools     checks the proposed action against the action grammar and the
                objects visible in the latest observation before it is sent,
                and sends valid actions in their canonical spelling
@@ -29,7 +30,7 @@ from slm_harness.config import HarnessConfig
 
 MAX_RETRIES = 2
 COMPACT_KEEP = 8          # C: recent (action, observation) pairs kept verbatim
-REPEAT_WINDOW = 2         # E: identical action + unchanged observation this many times
+CYCLE_WINDOW = 6          # E: look this many steps back for a revisited observation
 
 
 def make_harness_agent_class(VanillaAgent):
@@ -68,15 +69,28 @@ def make_harness_agent_class(VanillaAgent):
             return c.C or c.S or c.E or c.T or c.L
 
         def _repeating(self):
-            """E: the last REPEAT_WINDOW actions are identical and changed nothing."""
-            n = REPEAT_WINDOW
-            if len(self.actions) < n or len(self.observations) < n + 1:
+            """E: return a note if the agent is going in circles, else None.
+
+            Two patterns: (a) the same action failed twice in a row; (b) the
+            current observation already appeared within the last CYCLE_WINDOW
+            steps, i.e. the recent actions led back to where the agent was
+            (turning in place, left-right oscillation). Walking down a corridor
+            is not flagged because each observation differs.
+            """
+            if len(self.actions) >= 2 and self.failed[-2:] and len(self.failed) >= 2 \
+                    and self.failed[-1] == self.failed[-2]:
+                return (f"'{self.failed[-1]}' has failed twice in a row. "
+                        "Choose a different action.")
+            obs = self.observations
+            if len(obs) < 3 or self.profile.action_failed(obs[-1]):
                 return None
-            last = [self.profile.normalize(a) for a in self.actions[-n:]]
-            obs = self.observations[-(n + 1):]
-            if len(set(last)) == 1 and (len(set(obs)) == 1 or all(
-                    self.profile.action_failed(o) for o in obs[1:])):
-                return last[0]
+            window = obs[-(CYCLE_WINDOW + 1):-1]
+            for back, earlier in enumerate(reversed(window), start=1):
+                if earlier == obs[-1] and back >= 2:
+                    recent = ", ".join(self.actions[-back:])
+                    return (f"You are back to the same view you had {back} steps ago; "
+                            f"your last actions ({recent}) went in a circle. Do something "
+                            "different: move forward, go to a visible object, or explore.")
             return None
 
         def _compacted_memory(self):
@@ -126,8 +140,7 @@ def make_harness_agent_class(VanillaAgent):
                 extra.append("[State] " + self.profile.state_summary(self.observations, self.failed))
             rep = self._repeating() if self.cfg.E else None
             if rep:
-                extra.append(f"[Note] Your last {REPEAT_WINDOW} actions were '{rep}' and they did "
-                             "not change anything. Choose a different action.")
+                extra.append("[Note] " + rep)
             return head + ("\n" + "\n".join(extra) if extra else "") + tail, bool(rep)
 
         # ------------------------------------------------------------ main step
@@ -157,8 +170,8 @@ def make_harness_agent_class(VanillaAgent):
                 action = self.action_parser_for_special_llms(raw) if self.use_parser else raw
                 verdict = self._check(action)
                 if verdict is None:
-                    if self.cfg.T:      # T: send the canonical spelling of a valid action
-                        action = self.profile.normalize(action)
+                    if self.cfg.T:      # T: send the spelling the environment accepts
+                        action = self.profile.canonical(action)
                     break
                 gates.append(verdict[0])
                 if attempt == MAX_RETRIES:

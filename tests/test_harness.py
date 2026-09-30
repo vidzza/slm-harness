@@ -96,6 +96,18 @@ def test_T_canonicalizes_valid_action(classes):
     assert h.run()[1] == "go to red ball 1"
 
 
+def test_T_sends_the_verb_the_environment_accepts(classes):
+    h, _ = make(classes, "full", ["pick up red ball 1"])
+    assert h.run()[1] == "pickup red ball 1"
+
+
+def test_T_accepts_doors_with_state(classes):
+    obs = OBS_BALL.replace("There is a red ball 1", "There is a red closed door 1")
+    h, llm = make(classes, "full", ["go to red closed door 1"], obs=obs)
+    assert h.run()[1] == "go to red closed door 1"
+    assert len(llm.prompts) == 1
+
+
 def test_minus_T_disables_grammar_and_grounding(classes):
     h, llm = make(classes, "minus_T", ["go to green box 1"])
     assert h.run()[1] == "go to green box 1"
@@ -113,7 +125,8 @@ def test_L_blocks_pick_up_while_carrying(classes):
 def test_minus_L_allows_it(classes):
     obs = OBS_BALL.replace("You are not carrying anything.", "You are carrying a blue key.")
     h, llm = make(classes, "minus_L", ["pick up red ball 1"], obs=obs)
-    assert h.run()[1] == "pick up red ball 1"
+    assert h.run()[1] == "pickup red ball 1"     # T still canonicalizes; L does not block
+    assert len(llm.prompts) == 1
 
 
 # ---------------------------------------------------------------- E
@@ -122,18 +135,34 @@ def _two_failed_forwards(h):
         h.update("move forward", "There is a barrier in front of you, you can't move forward.")
 
 
-def test_E_notes_a_repeat(classes):
+def test_E_notes_a_repeated_failure(classes):
     h, llm = make(classes, "full", ["turn left"])
     _two_failed_forwards(h)
     h.run()
-    assert "did not change anything" in llm.prompts[0]
+    assert "failed twice in a row" in llm.prompts[0]
+
+
+def test_E_notes_turning_in_a_circle(classes):
+    h, llm = make(classes, "full", ["move forward"])
+    for obs in ("view B", "view C", "view D", OBS_BALL):   # 4 right turns -> back to start
+        h.update("turn right", obs)
+    h.run()
+    assert "went in a circle" in llm.prompts[0]
+
+
+def test_E_does_not_flag_walking_forward(classes):
+    h, llm = make(classes, "full", ["move forward"])
+    for i in range(4):
+        h.update("move forward", f"corridor view {i}")
+    h.run()
+    assert "[Note]" not in llm.prompts[0]
 
 
 def test_minus_E_has_no_repeat_note(classes):
     h, llm = make(classes, "minus_E", ["turn left"])
     _two_failed_forwards(h)
     h.run()
-    assert "did not change anything" not in llm.prompts[0]
+    assert "[Note]" not in llm.prompts[0]
 
 
 # ---------------------------------------------------------------- S and C
@@ -173,6 +202,8 @@ def test_minus_C_keeps_full_history_and_no_notes(classes):
     ("go to red ball 1", True), ("pick up blue key 2", True), ("turn left", True),
     ("toggle and go through yellow door 1", True), ("check valid actions", True),
     ("Go To Red Ball 1.", True), ("go to red ball", False), ("walk north", False),
+    ("pickup red ball 1", True), ("go to blue locked door 1", True),
+    ("toggle and go through green closed door 2", True),
 ])
 def test_profile_grammar(action, ok):
     assert babyai.parse(action)[0] is ok
