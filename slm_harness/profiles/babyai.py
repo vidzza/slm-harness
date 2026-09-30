@@ -19,7 +19,7 @@ OBJ = rf"{COLORS} (?:(?:open |closed |locked )?door|ball|box|key) \d+"
 # The instruction lists these commands; "check valid actions" is the help
 # command the benchmark adds to every prompt.
 ACTION_PATTERNS = [
-    r"turn left", r"turn right", r"move forward", r"drop", r"toggle",
+    r"turn left", r"turn right", r"move forward", r"drop(?: .+)?", r"toggle",
     r"check valid actions", r"check available actions",
     rf"go to (?P<obj>{OBJ})",
     rf"(?:pick up|pickup) (?P<obj>{OBJ})",
@@ -39,6 +39,9 @@ CARRYING_RE = re.compile(rf"You are carrying (?:a |an |the )?({COLORS} {KINDS})"
 # harness's effect comes from it alone.
 QUIRK_REWRITES = ([] if os.environ.get("SLM_NO_QUIRK") == "1"
                   else [(re.compile(r"^pick up "), "pickup ")])
+
+# "drop" takes no object in this environment; models often write "drop red key 1".
+GRAMMAR_REWRITES = [(re.compile(r"^drop .+$"), "drop")]
 
 # Short, generic operating notes (component C). They restate the rules of the
 # task; they contain no solution and nothing specific to a task instance.
@@ -60,7 +63,7 @@ def normalize(action):
 def canonical(action):
     """The spelling the environment accepts for a well-formed action."""
     a = normalize(action)
-    for rx, repl in QUIRK_REWRITES:
+    for rx, repl in QUIRK_REWRITES + GRAMMAR_REWRITES:
         a = rx.sub(repl, a)
     return a
 
@@ -91,7 +94,7 @@ def precondition_violation(action, observation):
     if (a.startswith("pick up") or a.startswith("pickup")) and held:
         return (f"you are already carrying the {held}. Drop it first "
                 "(action: drop) before picking up something else.")
-    if a == "drop" and "You are not carrying anything" in observation:
+    if a.startswith("drop") and "You are not carrying anything" in observation:
         return "you are not carrying anything, so there is nothing to drop."
     return None
 

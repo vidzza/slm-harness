@@ -92,8 +92,8 @@ def make_harness_agent_class(VanillaAgent):
                 if earlier == obs[-1] and back >= 2:
                     recent = ", ".join(self.actions[-back:])
                     return (f"You are back to the same view you had {back} steps ago; "
-                            f"your last actions ({recent}) went in a circle. Do something "
-                            "different: move forward, go to a visible object, or explore.")
+                            f"your last actions ({recent}) went in a circle. Choose an action "
+                            "you have not tried from this view.")
             return None
 
         def _compacted_memory(self):
