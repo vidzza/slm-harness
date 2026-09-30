@@ -1,6 +1,8 @@
-# Pilot run outputs
+# τ²-bench pilot (discontinued)
 
-Raw output of the runs reported in the main README. Nothing here has been edited
+Raw output of the pilot runs, kept as a record. The code that produced them is at tag
+`v0.2-tau2-pilot`; its README there describes the results, including that the 20-task run
+solved 0/20 in both arms and the email-request loop the harness induced. Nothing here has been edited
 except that local file-system paths inside one error traceback were replaced with
 `<venv>` / `<tau2-bench>`.
 
@@ -18,4 +20,5 @@ Files:
 Settings for both runs: `ollama/qwen2.5:7b` as agent and simulated user, temperature 0,
 one trial per task, 25-step limit, seed 42.
 
-To regenerate the tables: `HARNESS_RUNS_DIR=results/2026-09-16_tier1_20tasks python scripts/report_ab.py`
+To regenerate the tables, check out tag `v0.2-tau2-pilot` and run
+`HARNESS_RUNS_DIR=results/2026-09-16_tier1_20tasks python scripts/report_ab.py`.

@@ -1,8 +1,14 @@
-"""Harness configuration: the six component flags (E, T, C, S, L, V).
+"""Harness configuration: one flag per component.
 
-Maps 1:1 to Chapter 3 of the thesis. Each flag turns a harness component on/off,
-which is exactly what the ablation in Chapter 4 varies. V (evaluation interface)
-is always on because it only measures.
+Each flag switches one component of HarnessAgent (slm_harness/agent.py) on or
+off; the ablation varies exactly these. V (the per-step trace) is always on
+because it only records.
+
+  E  loop    repeat detection + note to the model
+  T  tools   action grammar + grounding against the latest observation
+  C  context operating notes + compaction of old history
+  S  state   short state summary before each action
+  L  hooks   environment preconditions checked before a step is spent
 """
 from dataclasses import dataclass, asdict
 import json
@@ -12,13 +18,12 @@ from pathlib import Path
 @dataclass
 class HarnessConfig:
     name: str = "custom"
-    E: bool = True          # Execution loop: repeat detection + reflection (hard step limit always on)
-    T: bool = True          # Tool registry: schema validation + subsetting
-    C: bool = True          # Context manager: memory injection + compaction
-    S: bool = True          # State store: workspace sandbox + checkpoint
-    L: bool = True          # Lifecycle hooks: guardrails (logging always on for V)
-    V: bool = True          # Evaluation interface: trajectories + signals (never disabled)
-    max_steps: int = 12
+    E: bool = True          # execution loop
+    T: bool = True          # tool / action registry
+    C: bool = True          # context manager
+    S: bool = True          # state store
+    L: bool = True          # lifecycle hooks
+    V: bool = True          # trace (never disabled)
 
     @staticmethod
     def load(path):

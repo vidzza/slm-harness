@@ -5,14 +5,17 @@ build-backend = "hatchling.build"
 [project]
 name = "slm-harness"
 version = "0.2.0"
-description = "A component-wise, toggleable agent harness for small language models, evaluated on tau2-bench."
+description = "A component-wise, toggleable agent harness for small language models, evaluated on AgentBoard."
 readme = "README.md"
-requires-python = ">=3.12,<3.14"
+requires-python = ">=3.10,<3.13"
 authors = [{ name = "Alejandro Rodriguez" }]
-# tau2-bench is not listed here: it must be installed from source (see
-# scripts/setup_tau2.sh) because it locates its task data relative to its
-# source tree.
-dependencies = []
+# AgentBoard is used from a source checkout (scripts/setup_agentboard.sh); these
+# are the dependencies of the parts of it that we run.
+dependencies = [
+    "tiktoken", "numpy<2", "pandas", "jsonlines", "python-dotenv", "matplotlib",
+    "plotly", "wandb", "pyyaml", "requests", "nltk", "timeout-decorator",
+    "gym==0.24.0", "gymnasium==0.28.1", "minigrid==2.3.0",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

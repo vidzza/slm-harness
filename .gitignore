@@ -2,10 +2,12 @@ __pycache__/
 *.pyc
 .DS_Store
 .venv/
+.venv-ab/
 .pytest_cache/
+*.log
 
-# tau2-bench source checkout (created by scripts/setup_tau2.sh)
+# AgentBoard source + data (created by scripts/setup_agentboard.sh)
 third_party/
 
-# local run output (curated runs live in results/)
+# run output (curated runs are copied to results/)
 runs/

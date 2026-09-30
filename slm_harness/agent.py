@@ -1,177 +1,190 @@
-"""HarnessAgent: a tau2-bench agent whose harness components can be toggled.
+"""HarnessAgent: AgentBoard's reference agent with switchable harness components.
 
-It subclasses tau2's LLMAgent and overrides only two things:
-  - system_prompt: injects C's operating tips and T's tool reminder when enabled.
-  - _generate_next_message: applies C (compaction), E (repeat nudge), and L/V (logging).
+HarnessAgent subclasses AgentBoard's VanillaAgent and keeps its interface
+(reset / update / run). With every component off, ``run`` is VanillaAgent.run,
+unchanged, so the baseline is the benchmark's own agent.
 
-Baseline (all flags off) reduces to plain LLMAgent behavior, so the A/B test
-isolates the harness.
+Components, each owned by one flag in HarnessConfig:
+  C  context   operating notes in the system message; compaction of history
+  S  state     a short state summary (carrying, objects seen, visible now,
+               recent failures) placed right before the action slot
+  E  loop      detects actions that repeat without changing the observation
+               and adds a note asking for a different action
+  T  tools     checks the proposed action against the action grammar and the
+               objects visible in the latest observation before it is sent,
+               and sends valid actions in their canonical spelling
+  L  hooks     checks preconditions the environment enforces (e.g. picking up
+               while already carrying something) before the step is spent
+  V  trace     one JSONL record per agent step (always on)
+
+T and L never execute anything: a rejected action is returned to the model as
+an observation that says what was wrong, and the model is asked again, at most
+MAX_RETRIES times. Only the action finally returned reaches the environment,
+so rejections do not consume benchmark steps. If the retries run out, the last
+proposal is sent as is and the environment handles it.
 """
 import json
-import os
-
-from tau2.agent.llm_agent import (
-    LLMAgent,
-    SYSTEM_PROMPT,
-    AGENT_INSTRUCTION,
-)
-from tau2.data_model.message import MultiToolMessage, AssistantMessage, ToolMessage
-from tau2.utils.llm_utils import generate
 
 from slm_harness.config import HarnessConfig
-from slm_harness import components
+
+MAX_RETRIES = 2
+COMPACT_KEEP = 8          # C: recent (action, observation) pairs kept verbatim
+REPEAT_WINDOW = 2         # E: identical action + unchanged observation this many times
 
 
-class HarnessAgent(LLMAgent):
-    STOP_TOKEN = "###STOP###"
+def make_harness_agent_class(VanillaAgent):
+    """Build the class against AgentBoard's VanillaAgent (imported at runtime)."""
 
-    def __init__(self, tools, domain_policy, llm, llm_args=None, cfg=None, log_path=None):
-        super().__init__(tools=tools, domain_policy=domain_policy, llm=llm, llm_args=llm_args)
-        self.cfg = cfg or HarnessConfig.preset("full")
-        self.log_path = log_path
-        self._turn = 0
+    class HarnessAgent(VanillaAgent):
+        def __init__(self, llm_model, cfg: HarnessConfig, profile, trace_path=None,
+                     **vanilla_kwargs):
+            super().__init__(llm_model, **vanilla_kwargs)
+            self.cfg = cfg
+            self.profile = profile
+            self.trace_path = trace_path
+            self.episode = -1
 
-    @classmethod
-    def is_stop(cls, message) -> bool:
-        # E: let the agent cleanly END the conversation (AGENT_STOP) so tau2
-        # evaluates the reward, instead of always hitting max_steps.
-        c = getattr(message, "content", None)
-        return bool(c) and cls.STOP_TOKEN in c
+        # ------------------------------------------------------------ lifecycle
+        def reset(self, goal, init_obs, init_act=None):
+            super().reset(goal, init_obs, init_act)
+            self.episode += 1
+            self.observations = [init_obs]
+            self.actions = []
+            self.failed = []          # failed actions since the last successful one
 
-    @property
-    def system_prompt(self) -> str:
-        base = SYSTEM_PROMPT.format(
-            domain_policy=self.domain_policy, agent_instruction=AGENT_INSTRUCTION
-        )
-        extra = []
-        if self.cfg.C:                       # C: reusable operating tips
-            extra.append(components.OPERATING_TIPS)
-        if self.cfg.T:                       # T: exact tool names in the prompt
-            extra.append(components.tool_reminder(self.tools))
-        return base + ("\n" + "\n".join(extra) if extra else "")
+        def update(self, action, state):
+            super().update(action, state)
+            self.actions.append(action)
+            self.observations.append(state)
+            if self.profile.action_failed(state):
+                self.failed.append(self.profile.normalize(action))
+            else:
+                self.failed = []
 
-    MAX_GATE_RETRIES = 2   # regenerations allowed per turn when a gate rejects
+        # ------------------------------------------------------------ helpers
+        @property
+        def _any_on(self):
+            c = self.cfg
+            return c.C or c.S or c.E or c.T or c.L
 
-    def _generate_next_message(self, message, state):
-        # Mirror the base agent: record the incoming message into history.
-        if isinstance(message, MultiToolMessage):
-            state.messages.extend(message.tool_messages)
-        else:
-            state.messages.append(message)
+        def _repeating(self):
+            """E: the last REPEAT_WINDOW actions are identical and changed nothing."""
+            n = REPEAT_WINDOW
+            if len(self.actions) < n or len(self.observations) < n + 1:
+                return None
+            last = [self.profile.normalize(a) for a in self.actions[-n:]]
+            obs = self.observations[-(n + 1):]
+            if len(set(last)) == 1 and (len(set(obs)) == 1 or all(
+                    self.profile.action_failed(o) for o in obs[1:])):
+                return last[0]
+            return None
 
-        # Build the generation view WITHOUT mutating stored history.
-        hist = state.messages
-        if self.cfg.C:                       # C: context compaction
-            hist = components.compact(hist)
+        def _compacted_memory(self):
+            """C: keep the goal-bearing first observation and the last pairs."""
+            mem = self.memory
+            keep = 1 + 2 * COMPACT_KEEP
+            if len(mem) <= keep:
+                return mem
+            dropped = (len(mem) - keep) // 2
+            note = ("Observation", f"[{dropped} earlier steps omitted to keep the context short]")
+            return [mem[0], note] + mem[-2 * COMPACT_KEEP:]
 
-        sys_msgs = list(state.system_messages)
-        repeated = self.cfg.E and components.is_repeat(state.messages)
-        if repeated and sys_msgs:            # E: fold the loop nudge into the system message
-            first = sys_msgs[0]
-            sys_msgs = [first.model_copy(
-                update={"content": (first.content or "") + "\n" + components.LOOP_NUDGE}
-            )] + sys_msgs[1:]
+        def _check(self, action):
+            """T then L. Returns (gate_name, feedback) or None."""
+            obs = self.observations[-1]
+            if self.cfg.T:
+                ok, obj = self.profile.parse(action)
+                if not ok:
+                    return ("malformed_action",
+                            f"'{action}' is not one of the available actions. Reply with one "
+                            "action written exactly as in the action list.")
+                if obj and obj not in self.profile.visible_objects(obs):
+                    visible = ", ".join(sorted(self.profile.visible_objects(obs))) or "none"
+                    return ("ungrounded_object",
+                            f"'{obj}' is not in the latest observation (visible now: {visible}). "
+                            "Use an object that is visible, or turn/move to find it.")
+            if self.cfg.L:
+                why = self.profile.precondition_violation(action, obs)
+                if why:
+                    return ("precondition", f"'{action}' cannot be done now: {why}")
+            return None
 
-        gen_messages = sys_msgs + list(hist)
+        def _build_prompt(self, system_message):
+            saved = self.memory
+            if self.cfg.C:
+                self.memory = self._compacted_memory()
+            try:
+                prompt = self.make_prompt(need_goal=self.need_goal,
+                                          check_actions=self.check_actions,
+                                          check_inventory=self.check_inventory,
+                                          system_message=system_message)
+            finally:
+                self.memory = saved
+            head, tail = prompt[: -len("\nAction: ")], "\nAction: "
+            extra = []
+            if self.cfg.S:
+                extra.append("[State] " + self.profile.state_summary(self.observations, self.failed))
+            rep = self._repeating() if self.cfg.E else None
+            if rep:
+                extra.append(f"[Note] Your last {REPEAT_WINDOW} actions were '{rep}' and they did "
+                             "not change anything. Choose a different action.")
+            return head + ("\n" + "\n".join(extra) if extra else "") + tail, bool(rep)
 
-        # --- generate, gate, and let the model CORRECT itself -----------------
-        # A gate that only blocks produces a deadlock (the v0.1 failure). Instead
-        # we hand the rejection back to the model as a failed tool result and let
-        # it regenerate, which is the channel it is trained to recover from.
-        assistant_message = None
-        gates_fired = []       # every gate that rejected an attempt this turn
-        outcome = "clean"      # clean | recovered | fallback | terminal
-        attempts = 0
-        gen_tools = self.tools          # T: may be withdrawn for a retry (subsetting)
-        for attempt in range(self.MAX_GATE_RETRIES + 1):
-            attempts = attempt + 1
-            assistant_message = generate(   # tau2's LLM call (LiteLLM under the hood)
-                model=self.llm,
-                tools=gen_tools,
-                messages=gen_messages,
-                call_name="agent_response",
-                **self.llm_args,
-            )
-            gate = components.check_gates(self.cfg, state.messages, assistant_message)
-            if gate is None:
-                # Valid action. If earlier attempts were rejected, the model
-                # corrected itself -> this is a RECOVERY, the outcome we want.
-                outcome = "recovered" if gates_fired else "clean"
-                break
-            gates_fired.append(gate.name)
-            if gate.terminal:                # E: task is done -> close out cleanly
-                outcome = "terminal"
-                assistant_message = AssistantMessage(
-                    role="assistant", content=gate.fallback, tool_calls=None,
-                )
-                break
-            if attempt == self.MAX_GATE_RETRIES:
-                # Retry budget spent. Fall back to addressing the user so the
-                # conversation can still progress instead of hanging.
-                outcome = "fallback"
-                assistant_message = AssistantMessage(
-                    role="assistant", content=gate.fallback, tool_calls=None,
-                )
-                break
-            # T: if the correct next action is to talk to the user, withdraw the
-            # tools for the retry so the model cannot reach for one again.
-            if self.cfg.T and gate.retry_without_tools:
-                gen_tools = None
-            # Feed the rejection back as a failed tool result and regenerate.
-            gen_messages = gen_messages + [assistant_message] + [
-                ToolMessage(
-                    id=getattr(tc, "id", "") or f"gate_{self._turn}_{attempt}",
-                    role="tool",
-                    content=gate.feedback,
-                    requestor="assistant",
-                    error=True,
-                )
-                for tc in (assistant_message.tool_calls or [])
-            ]
+        # ------------------------------------------------------------ main step
+        def run(self, init_prompt_dict=None):
+            if not self._any_on:
+                success, action = super().run(init_prompt_dict)
+                self._trace(action, action, [], 1, False)
+                return success, action
 
-        self._turn += 1
-        self._log(state, assistant_message, repeated, gates_fired, outcome, attempts)
-        return assistant_message
+            if init_prompt_dict is not None:
+                self.init_prompt_dict = init_prompt_dict
+                self.instruction = init_prompt_dict["instruction"]
+                self.examples = init_prompt_dict["examples"]
+            system_message = self.init_prompt_dict["system_msg"]
+            if self.cfg.C:
+                system_message = system_message + "\n" + self.profile.OPERATING_NOTES
+            prompt, repeat_flag = self._build_prompt(system_message)
+            self.log_example_prompt(prompt)
 
-    def _log(self, state, assistant_message, repeated, gates_fired=(), outcome="clean", attempts=1):
-        # L/V: append one compact JSONL record per turn. Never crash the run.
-        if not (self.cfg.V or self.cfg.L) or not self.log_path:
-            return
-        try:
+            gates, raw_first, action, success = [], None, None, False
+            for attempt in range(MAX_RETRIES + 1):
+                success, raw = self.llm_model.generate(system_message, prompt)
+                if not success:
+                    break
+                if raw_first is None:
+                    raw_first = raw
+                action = self.action_parser_for_special_llms(raw) if self.use_parser else raw
+                verdict = self._check(action)
+                if verdict is None:
+                    if self.cfg.T:      # T: send the canonical spelling of a valid action
+                        action = self.profile.normalize(action)
+                    break
+                gates.append(verdict[0])
+                if attempt == MAX_RETRIES:
+                    break           # send the last proposal; the environment decides
+                prompt = (prompt + f"{action}\nObservation: [not executed] {verdict[1]}"
+                          "\nAction: ")
+            self._trace(raw_first, action, gates, attempt + 1, repeat_flag)
+            return success, action
+
+        # ------------------------------------------------------------ V
+        def _trace(self, raw, action, gates, attempts, repeat_flag):
+            if not self.trace_path:
+                return
             rec = {
+                "episode": self.episode,
+                "step": self.steps,
                 "config": self.cfg.name,
-                "turn": self._turn,
-                "content": (assistant_message.content or "")[:400],
-                "tool_calls": [
-                    {"name": tc.name, "arguments": tc.arguments}
-                    for tc in (assistant_message.tool_calls or [])
-                ],
-                "repeat_detected": bool(repeated),
-                "gates_fired": list(gates_fired),   # every gate that rejected this turn
-                "gate": gates_fired[0] if gates_fired else None,
-                "outcome": outcome,                 # clean|recovered|fallback|terminal
-                "attempts": attempts,               # 1 = no retry needed
-                "n_messages": len(state.messages),
+                "raw_output": (raw or "")[:300],
+                "action": action,
+                "gates": gates,
+                "attempts": attempts,
+                "outcome": ("clean" if not gates else
+                            "recovered" if len(gates) < attempts else "unrecovered"),
+                "repeat_note": repeat_flag,
             }
-            with open(self.log_path, "a") as f:
-                f.write(json.dumps(rec, default=str) + "\n")
-        except Exception:
-            pass
+            with open(self.trace_path, "a") as f:
+                f.write(json.dumps(rec) + "\n")
 
-
-def make_factory(cfg: HarnessConfig, log_dir=None):
-    """Return a tau2 agent-factory that builds a HarnessAgent with this config."""
-    def factory(tools, domain_policy, **kwargs):
-        log_path = None
-        if log_dir:
-            os.makedirs(log_dir, exist_ok=True)
-            log_path = os.path.join(log_dir, f"turns_{cfg.name}.jsonl")
-        return HarnessAgent(
-            tools=tools,
-            domain_policy=domain_policy,
-            llm=kwargs.get("llm"),
-            llm_args=kwargs.get("llm_args"),
-            cfg=cfg,
-            log_path=log_path,
-        )
-    return factory
+    return HarnessAgent
