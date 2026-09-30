@@ -11,8 +11,7 @@ It is a research prototype under active development.
 
 > **Status (2026-09-29).** Rebuilt on [AgentBoard](https://github.com/hkust-nlp/AgentBoard)
 > (NeurIPS 2024). Running on the BabyAI environment with local models through
-> Ollama. First comparisons are in progress; results will be added below only
-> once they exist. The earlier τ²-bench pilot is discontinued (tag
+> Ollama. First results (Qwen2.5-7B, 112 tasks) are below. The earlier τ²-bench pilot is discontinued (tag
 > `v0.2-tau2-pilot`, raw outputs in [`results/pilot_tau2/`](results/pilot_tau2/)).
 
 ---
@@ -130,9 +129,21 @@ results/           curated outputs (pilot_tau2/ = discontinued τ²-bench pilot)
 
 ## Results
 
-*Pending.* The first runs (reproduction check with Mistral-7B, then
-Qwen2.5-7B baseline vs. full harness on a 28-task development subset of
-BabyAI) are in progress.
+**2026-09-30 — Qwen2.5-7B on all 112 BabyAI tasks** (one run, temperature 0; full data and
+reports in [`results/2026-09-30_babyai_qwen2.5-7b/`](results/2026-09-30_babyai_qwen2.5-7b/)):
+
+| | Baseline (AgentBoard's agent) | Full harness (v2) |
+|---|---|---|
+| Progress rate | 41.7% | 66.5% |
+| Success rate | 25.9% | 57.1% |
+| Actions the environment did not recognize | 43.1% of steps | 7.8% of steps |
+
+Progress higher on 53 tasks, lower on 8 (sign test p = 3e-9). About half of the gain comes from
+correcting a benchmark inconsistency ("pick up" in the instruction vs. "pickup" in the
+environment): without that correction, on a 28-task subset, progress goes 36.3% → 54.8%
+instead of → 71.1%. The harness hurts exploration-heavy levels (KeyCorridor, FindObj).
+Leave-one-out: T and C carry most of the effect; L adds nothing measurable. See
+`RESUMEN.md` (Spanish) and the two `REPORT.md` files for all tables and caveats.
 
 ## Known limitations
 

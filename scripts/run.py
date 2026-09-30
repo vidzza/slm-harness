@@ -43,7 +43,7 @@ def parse_ids(spec, n_total):
 
 
 def run_one(env, model, config, ids=None, out=None, ctx=8192, prompt_format="chat",
-            validate=True):
+            validate=True, temperature=None, seed=0):
     """Run one configuration and write its outputs. Returns (out_dir, summary).
 
     validate=True (default) lets the trace record, for measurement only,
@@ -58,8 +58,11 @@ def run_one(env, model, config, ids=None, out=None, ctx=8192, prompt_format="cha
 
     ab.setup()
     from prompts.prompt_template import prompt_templates   # AgentBoard's templates
+    llm_args = dict(ab.LLM)
+    if temperature is not None:
+        llm_args["temperature"] = temperature
     llm = OllamaLLM(model=model, context_length=ctx, prompt_format=prompt_format,
-                    templates=prompt_templates, **ab.LLM)
+                    templates=prompt_templates, seed=seed, **llm_args)
     Agent = __import__("slm_harness.agent", fromlist=["x"]).make_harness_agent_class(
         ab.vanilla_agent_class())
     agent = Agent(llm, cfg, PROFILES[env], trace_path=str(out / "trace.jsonl"),
@@ -83,7 +86,7 @@ def run_one(env, model, config, ids=None, out=None, ctx=8192, prompt_format="cha
         "ids": ids, **ab.summarize(rows),
         "llm_calls": llm.calls, "prompt_tokens": llm.prompt_tokens,
         "completion_tokens": llm.completion_tokens, "seconds": round(elapsed, 1),
-        "settings": {"llm": ab.LLM, "agent": ab.AGENT, "run": ab.RUN, "num_ctx": ctx,
+        "settings": {"llm": llm_args, "seed": seed, "agent": ab.AGENT, "run": ab.RUN, "num_ctx": ctx,
                      "prompt_format": prompt_format,
                      "quirk_rewrite": bool(getattr(PROFILES[env], "QUIRK_REWRITES", []))},
     }
@@ -105,11 +108,14 @@ def main():
     p.add_argument("--prompt-format", default="chat", choices=["chat", "agentboard"],
                    help="agentboard = exact prompt string of AgentBoard's vLLM wrapper "
                         "(for reproducing published results)")
+    p.add_argument("--temperature", type=float, default=None,
+                   help="override AgentBoard's temperature 0 (for repeated sampled runs)")
+    p.add_argument("--seed", type=int, default=0)
     p.add_argument("--no-validate", action="store_true",
                    help="do not record whether rejected actions were valid")
     args = p.parse_args()
     run_one(args.env, args.model, args.config, args.ids, args.out, args.ctx, args.prompt_format,
-            validate=not args.no_validate)
+            validate=not args.no_validate, temperature=args.temperature, seed=args.seed)
 
 
 if __name__ == "__main__":

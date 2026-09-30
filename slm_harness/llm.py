@@ -33,7 +33,8 @@ VLLM_SYSTEM_SUFFIX = (
 class OllamaLLM:
     def __init__(self, model="qwen2.5:7b", temperature=0.0, max_tokens=100,
                  context_length=8192, stop=None, host="http://localhost:11434",
-                 timeout=300, max_retries=3, prompt_format="chat", templates=None):
+                 timeout=300, max_retries=3, prompt_format="chat", templates=None,
+                 seed=0):
         self.model = model
         self.engine = model          # VanillaAgent reads .engine
         self.temperature = temperature
@@ -45,6 +46,7 @@ class OllamaLLM:
         self.max_retries = max_retries
         self._enc = tiktoken.get_encoding("cl100k_base")
         self.prompt_format = prompt_format
+        self.seed = seed
         self.templates = templates or {}
         # usage counters, read by the evaluation interface
         self.calls = 0
@@ -64,7 +66,7 @@ class OllamaLLM:
 
     def _options(self):
         return {"temperature": self.temperature, "num_predict": self.max_tokens,
-                "num_ctx": self.context_length, "stop": self.stop, "seed": 0}
+                "num_ctx": self.context_length, "stop": self.stop, "seed": self.seed}
 
     def _post(self, path, payload):
         req = urllib.request.Request(f"{self.host}{path}", data=json.dumps(payload).encode(),
@@ -92,7 +94,7 @@ class OllamaLLM:
                 "num_predict": self.max_tokens,
                 "num_ctx": self.context_length,
                 "stop": self.stop,
-                "seed": 0,
+                "seed": self.seed,
             },
         }).encode()
         req = urllib.request.Request(f"{self.host}/api/chat", data=body,
