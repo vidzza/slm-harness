@@ -43,11 +43,12 @@ def parse_ids(spec, n_total):
 
 
 def run_one(env, model, config, ids=None, out=None, ctx=8192, prompt_format="chat",
-            validate=False):
+            validate=True):
     """Run one configuration and write its outputs. Returns (out_dir, summary).
 
-    validate=True lets the trace record, for measurement only, whether each
-    rejected action was in fact valid in the environment.
+    validate=True (default) lets the trace record, for measurement only,
+    whether each action the harness rejected was in fact valid in the
+    environment. It does not change what the agent sees or does.
     """
     cfg = HarnessConfig.preset(config)
     out = Path(out or ROOT / "runs" / env / model.replace(":", "_") / config)
@@ -83,7 +84,8 @@ def run_one(env, model, config, ids=None, out=None, ctx=8192, prompt_format="cha
         "llm_calls": llm.calls, "prompt_tokens": llm.prompt_tokens,
         "completion_tokens": llm.completion_tokens, "seconds": round(elapsed, 1),
         "settings": {"llm": ab.LLM, "agent": ab.AGENT, "run": ab.RUN, "num_ctx": ctx,
-                     "prompt_format": prompt_format},
+                     "prompt_format": prompt_format,
+                     "quirk_rewrite": bool(getattr(PROFILES[env], "QUIRK_REWRITES", []))},
     }
     with open(out / "summary.json", "w") as f:
         json.dump(summary, f, indent=2)
@@ -103,8 +105,11 @@ def main():
     p.add_argument("--prompt-format", default="chat", choices=["chat", "agentboard"],
                    help="agentboard = exact prompt string of AgentBoard's vLLM wrapper "
                         "(for reproducing published results)")
+    p.add_argument("--no-validate", action="store_true",
+                   help="do not record whether rejected actions were valid")
     args = p.parse_args()
-    run_one(args.env, args.model, args.config, args.ids, args.out, args.ctx, args.prompt_format)
+    run_one(args.env, args.model, args.config, args.ids, args.out, args.ctx, args.prompt_format,
+            validate=not args.no_validate)
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ observations, and preconditions the environment enforces. The harness
 mechanisms (slm_harness/agent.py) are written against this interface and never
 mention BabyAI directly.
 """
+import os
 import re
 
 NAME = "babyai"
@@ -34,7 +35,10 @@ CARRYING_RE = re.compile(rf"You are carrying (?:a |an |the )?({COLORS} {KINDS})"
 # "pick up <obj> <id>", but the environment only accepts "pickup <obj> <id>"
 # (the spelling it shows after "check valid actions"). T sends the spelling the
 # environment accepts. This is reported separately from the other effects.
-QUIRK_REWRITES = [(re.compile(r"^pick up "), "pickup ")]
+# Set SLM_NO_QUIRK=1 to switch this rewrite off and measure how much of the
+# harness's effect comes from it alone.
+QUIRK_REWRITES = ([] if os.environ.get("SLM_NO_QUIRK") == "1"
+                  else [(re.compile(r"^pick up "), "pickup ")])
 
 # Short, generic operating notes (component C). They restate the rules of the
 # task; they contain no solution and nothing specific to a task instance.
