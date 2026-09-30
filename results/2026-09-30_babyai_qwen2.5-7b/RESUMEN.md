@@ -82,9 +82,27 @@ los pasos del baseline eran acciones que el entorno no reconoce.
    (28 tareas). Con el formato de chat de Ollama salía 11.3% y 0%: **el formato del prompt, con el
    mismo modelo, cambia el resultado muchísimo**.
 
-## 5. Siguiente paso
+## 5. Versión v3 (28 tareas) — resultado mixto
 
-- v3 (corrige los puntos 3 y 4): smoke aprobado (0 falsos positivos en 11 rechazos, 0 acciones
-  mal formadas); corrida de 28 tareas en curso al cierre de este resumen.
+v3 (rama `dev-v3`) corrige los puntos 3 y 4: la revisión usa la última vista real y "drop <objeto>" se
+repara a "drop"; además cambia la redacción de la nota de ciclos de E.
+
+| | Sin harness | v2 | v3 |
+|---|---|---|---|
+| Progreso (%) | 36.3 | **71.1** | 67.9 |
+| Éxito (%) | 25.0 | **60.7** | 50.0 |
+| Progreso, difíciles (%) | 16.7 | 41.7 | **45.2** |
+| Pasos que siguieron inválidos tras reintentos | — | 45 | **3** |
+| Rechazos corregidos por el modelo | — | 24 | **97** |
+| Falsos positivos | — | no medido | **0 de 111** |
+
+Las correcciones funcionan como mecanismo, pero **el resultado final no mejora** (3 tareas menos
+resueltas). Con una sola corrida de 28 tareas no se puede separar de la variación entre corridas.
+Si es real, el sospechoso es la nueva nota de E (144 → 174 notas). v3 **no** se integra a `main`
+hasta repetir corridas.
+
+## 6. Siguiente paso
+
+- Repetir corridas (varianza) antes de decidir entre v2 y v3.
 - Rediseñar E para no castigar la exploración.
-- Repetir corridas (varianza) y probar los otros dos modelos pequeños.
+- Probar los otros dos modelos pequeños (Llama-3.1-8B, Phi-4-mini).
