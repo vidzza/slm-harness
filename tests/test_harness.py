@@ -147,7 +147,8 @@ def test_E_notes_turning_in_a_circle(classes):
     for obs in ("view B", "view C", "view D", OBS_BALL):   # 4 right turns -> back to start
         h.update("turn right", obs)
     h.run()
-    assert "went in a circle" in llm.prompts[0]
+    assert "back to a view you already had" in llm.prompts[0]
+    assert "already tried: turn right" in llm.prompts[0]
 
 
 def test_E_does_not_flag_walking_forward(classes):

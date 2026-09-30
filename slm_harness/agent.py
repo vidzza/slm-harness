@@ -55,8 +55,14 @@ def make_harness_agent_class(VanillaAgent):
             self.observations = [init_obs]
             self.actions = []
             self.failed = []          # failed actions since the last successful one
+            self.tried_from = {}      # E: view -> actions already taken from that view
 
         def update(self, action, state):
+            view = self.profile.current_view(self.observations)
+            tried = self.tried_from.setdefault(view, [])
+            a = self.profile.canonical(action)
+            if a not in tried:
+                tried.append(a)
             super().update(action, state)
             self.actions.append(action)
             self.observations.append(state)
@@ -90,10 +96,14 @@ def make_harness_agent_class(VanillaAgent):
             window = obs[-(CYCLE_WINDOW + 1):-1]
             for back, earlier in enumerate(reversed(window), start=1):
                 if earlier == obs[-1] and back >= 2:
-                    recent = ", ".join(self.actions[-back:])
-                    return (f"You are back to the same view you had {back} steps ago; "
-                            f"your last actions ({recent}) went in a circle. Choose an action "
-                            "you have not tried from this view.")
+                    # v4: name what was already tried from this exact view, so the
+                    # note carries information instead of a generic "try something
+                    # else" (in v2/v3 the model complied by picking an action that
+                    # led into a longer cycle).
+                    tried = self.tried_from.get(self.profile.current_view(obs), [])
+                    return (f"You are back to a view you already had {back} steps ago. "
+                            f"From this exact view you have already tried: {', '.join(tried)}. "
+                            "Choose an action you have not tried from here.")
             return None
 
         def _compacted_memory(self):
