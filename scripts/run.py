@@ -42,6 +42,56 @@ def parse_ids(spec, n_total):
     return ids
 
 
+def run_one(env, model, config, ids=None, out=None, ctx=8192, prompt_format="chat",
+            validate=False):
+    """Run one configuration and write its outputs. Returns (out_dir, summary).
+
+    validate=True lets the trace record, for measurement only, whether each
+    rejected action was in fact valid in the environment.
+    """
+    cfg = HarnessConfig.preset(config)
+    out = Path(out or ROOT / "runs" / env / model.replace(":", "_") / config)
+    out.mkdir(parents=True, exist_ok=True)
+    for f in ("trace.jsonl", "examples.jsonl"):
+        (out / f).unlink(missing_ok=True)
+
+    ab.setup()
+    from prompts.prompt_template import prompt_templates   # AgentBoard's templates
+    llm = OllamaLLM(model=model, context_length=ctx, prompt_format=prompt_format,
+                    templates=prompt_templates, **ab.LLM)
+    Agent = __import__("slm_harness.agent", fromlist=["x"]).make_harness_agent_class(
+        ab.vanilla_agent_class())
+    agent = Agent(llm, cfg, PROFILES[env], trace_path=str(out / "trace.jsonl"),
+                  **ab.agent_kwargs(env))
+    task = ab.build_task(env, llm, agent, str(out))
+    if validate:
+        agent.oracle_valid_actions = ab.watch_env(task)
+    ids = parse_ids(ids, len(task.env_configs)) if not isinstance(ids, list) else ids
+
+    print(f">>> {env} | {model} | {cfg.name} | {len(ids)} tasks -> {out}", flush=True)
+    t0 = time.time()
+    rows = ab.evaluate(task, ids)
+    elapsed = time.time() - t0
+
+    with open(out / "examples.jsonl", "w") as f:
+        for r in rows:
+            f.write(json.dumps(r) + "\n")
+    summary = {
+        "env": env, "model": model, "config": cfg.name, "flags": {
+            k: getattr(cfg, k) for k in "ETCSL"},
+        "ids": ids, **ab.summarize(rows),
+        "llm_calls": llm.calls, "prompt_tokens": llm.prompt_tokens,
+        "completion_tokens": llm.completion_tokens, "seconds": round(elapsed, 1),
+        "settings": {"llm": ab.LLM, "agent": ab.AGENT, "run": ab.RUN, "num_ctx": ctx,
+                     "prompt_format": prompt_format},
+    }
+    with open(out / "summary.json", "w") as f:
+        json.dump(summary, f, indent=2)
+    print(json.dumps({k: summary[k] for k in (
+        "n", "success_rate", "progress_rate", "grounding_acc", "mean_steps", "seconds")}, indent=2))
+    return out, summary
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--env", default="babyai", choices=sorted(ab.ENVS))
@@ -54,45 +104,7 @@ def main():
                    help="agentboard = exact prompt string of AgentBoard's vLLM wrapper "
                         "(for reproducing published results)")
     args = p.parse_args()
-
-    cfg = HarnessConfig.preset(args.config)
-    out = Path(args.out or ROOT / "runs" / args.env / args.model.replace(":", "_") / args.config)
-    out.mkdir(parents=True, exist_ok=True)
-    for f in ("trace.jsonl", "examples.jsonl"):
-        (out / f).unlink(missing_ok=True)
-
-    ab.setup()
-    from prompts.prompt_template import prompt_templates   # AgentBoard's templates
-    llm = OllamaLLM(model=args.model, context_length=args.ctx, prompt_format=args.prompt_format,
-                    templates=prompt_templates, **ab.LLM)
-    Agent = __import__("slm_harness.agent", fromlist=["x"]).make_harness_agent_class(
-        ab.vanilla_agent_class())
-    agent = Agent(llm, cfg, PROFILES[args.env], trace_path=str(out / "trace.jsonl"),
-                  **ab.agent_kwargs(args.env))
-    task = ab.build_task(args.env, llm, agent, str(out))
-    ids = parse_ids(args.ids, len(task.env_configs))
-
-    print(f">>> {args.env} | {args.model} | {cfg.name} | {len(ids)} tasks -> {out}", flush=True)
-    t0 = time.time()
-    rows = ab.evaluate(task, ids)
-    elapsed = time.time() - t0
-
-    with open(out / "examples.jsonl", "w") as f:
-        for r in rows:
-            f.write(json.dumps(r) + "\n")
-    summary = {
-        "env": args.env, "model": args.model, "config": cfg.name, "flags": {
-            k: getattr(cfg, k) for k in "ETCSL"},
-        "ids": ids, **ab.summarize(rows),
-        "llm_calls": llm.calls, "prompt_tokens": llm.prompt_tokens,
-        "completion_tokens": llm.completion_tokens, "seconds": round(elapsed, 1),
-        "settings": {"llm": ab.LLM, "agent": ab.AGENT, "run": ab.RUN, "num_ctx": args.ctx,
-                     "prompt_format": args.prompt_format},
-    }
-    with open(out / "summary.json", "w") as f:
-        json.dump(summary, f, indent=2)
-    print(json.dumps({k: summary[k] for k in (
-        "n", "success_rate", "progress_rate", "grounding_acc", "mean_steps", "seconds")}, indent=2))
+    run_one(args.env, args.model, args.config, args.ids, args.out, args.ctx, args.prompt_format)
 
 
 if __name__ == "__main__":

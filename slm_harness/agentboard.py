@@ -86,6 +86,28 @@ def build_task(env_name, llm, agent, log_dir):
     return task
 
 
+def watch_env(task):
+    """Keep a reference to the environment each episode creates.
+
+    Measurement only: the validator uses it to check whether an action the
+    harness rejected was in fact valid (a false positive). The agent never
+    sees it.
+    """
+    mod = sys.modules[type(task).__module__]
+    original = mod.load_environment
+    holder = {"env": None}
+
+    def wrapped(name, config):
+        holder["env"] = original(name, config)
+        return holder["env"]
+    mod.load_environment = wrapped
+
+    def valid_actions():
+        env = holder["env"]
+        return set(env._get_action_space()) if env is not None else None
+    return valid_actions
+
+
 def vanilla_agent_class():
     setup()
     from agents.vanilla_agent import VanillaAgent

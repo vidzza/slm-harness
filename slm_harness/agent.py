@@ -44,6 +44,9 @@ def make_harness_agent_class(VanillaAgent):
             self.profile = profile
             self.trace_path = trace_path
             self.episode = -1
+            # Measurement only (set by the validator): returns the environment's
+            # current valid actions. Never used to choose or check actions.
+            self.oracle_valid_actions = None
 
         # ------------------------------------------------------------ lifecycle
         def reset(self, goal, init_obs, init_act=None):
@@ -147,7 +150,7 @@ def make_harness_agent_class(VanillaAgent):
         def run(self, init_prompt_dict=None):
             if not self._any_on:
                 success, action = super().run(init_prompt_dict)
-                self._trace(action, action, [], 1, False)
+                self._trace(action, action, [], 1, False, [])
                 return success, action
 
             if init_prompt_dict is not None:
@@ -160,7 +163,7 @@ def make_harness_agent_class(VanillaAgent):
             prompt, repeat_flag = self._build_prompt(system_message)
             self.log_example_prompt(prompt)
 
-            gates, raw_first, action, success = [], None, None, False
+            gates, rejected, raw_first, action, success = [], [], None, None, False
             for attempt in range(MAX_RETRIES + 1):
                 success, raw = self.llm_model.generate(system_message, prompt)
                 if not success:
@@ -174,17 +177,24 @@ def make_harness_agent_class(VanillaAgent):
                         action = self.profile.canonical(action)
                     break
                 gates.append(verdict[0])
+                rejected.append(action)
                 if attempt == MAX_RETRIES:
                     break           # send the last proposal; the environment decides
                 prompt = (prompt + f"{action}\nObservation: [not executed] {verdict[1]}"
                           "\nAction: ")
-            self._trace(raw_first, action, gates, attempt + 1, repeat_flag)
+            self._trace(raw_first, action, gates, attempt + 1, repeat_flag, rejected)
             return success, action
 
         # ------------------------------------------------------------ V
-        def _trace(self, raw, action, gates, attempts, repeat_flag):
+        def _trace(self, raw, action, gates, attempts, repeat_flag, rejected):
             if not self.trace_path:
                 return
+            false_pos = None
+            if self.oracle_valid_actions is not None:
+                valid = self.oracle_valid_actions() or set()
+                false_pos = [r for r in rejected
+                             if self.profile.canonical(r) in valid
+                             or self.profile.normalize(r) in valid]
             rec = {
                 "episode": self.episode,
                 "step": self.steps,
@@ -196,7 +206,11 @@ def make_harness_agent_class(VanillaAgent):
                 "outcome": ("clean" if not gates else
                             "recovered" if len(gates) < attempts else "unrecovered"),
                 "repeat_note": repeat_flag,
+                "rejected": rejected,
+                "llm_ok": raw is not None,
             }
+            if false_pos is not None:
+                rec["rejected_but_valid"] = false_pos
             with open(self.trace_path, "a") as f:
                 f.write(json.dumps(rec) + "\n")
 

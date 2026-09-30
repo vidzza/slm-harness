@@ -86,6 +86,18 @@ ollama pull qwen2.5:7b
 
 ## Running
 
+**Always validate on a small batch first.** `scripts/smoke.py` runs each
+configuration on 4 tasks (2 easy, 2 hard) and checks mechanically that the run
+is sound: every task finished, every model call returned, the trace is complete,
+the baseline rejected nothing, and **no action rejected by the harness was
+actually valid** (the environment's valid-action list is read for this check
+only; the agent never sees it). It exits with an error if any check fails. Run
+the full batch only after it prints `OK`.
+
+```bash
+python scripts/smoke.py --model qwen2.5:7b --configs baseline full   # ~10 min
+```
+
 ```bash
 # one configuration on some tasks (ids 0-111 for BabyAI)
 python scripts/run.py --env babyai --model qwen2.5:7b --config baseline --ids 0-27
@@ -111,8 +123,8 @@ prompt, one in-context example.
 
 ```
 slm_harness/       llm.py, agentboard.py, agent.py, config.py, profiles/
-scripts/           setup_agentboard.sh, run.py, compare.py, check_reproduction.py
-tests/             test_harness.py
+scripts/           setup_agentboard.sh, smoke.py, run.py, compare.py, check_reproduction.py
+tests/             test_harness.py, test_smoke.py
 results/           curated outputs (pilot_tau2/ = discontinued τ²-bench pilot)
 ```
 
