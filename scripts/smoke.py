@@ -68,6 +68,8 @@ def main():
     p.add_argument("--configs", nargs="+", default=["baseline", "full"])
     p.add_argument("--ids", default=",".join(map(str, DEFAULT_IDS)))
     p.add_argument("--prompt-format", default="chat", choices=["chat", "agentboard"])
+    p.add_argument("--temperature", type=float, default=None)
+    p.add_argument("--seed", type=int, default=0)
     args = p.parse_args()
 
     ids = [int(i) for i in args.ids.split(",")]
@@ -76,7 +78,8 @@ def main():
     report = []
     for config in args.configs:
         out, _ = run_one(args.env, args.model, config, ids, root / f"smoke_{config}",
-                         prompt_format=args.prompt_format, validate=True)
+                         prompt_format=args.prompt_format, validate=True,
+                         temperature=args.temperature, seed=args.seed)
         results, summary = check(out, config, PROFILES[args.env])
         report.append((config, results, summary))
         failed |= any(status == "FAIL" for _, status, _ in results)
