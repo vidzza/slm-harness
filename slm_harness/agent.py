@@ -1,4 +1,4 @@
-"""HarnessAgent (v0.1): a tau2-bench agent whose six components can be toggled.
+"""HarnessAgent: a tau2-bench agent whose harness components can be toggled.
 
 It subclasses tau2's LLMAgent and overrides only two things:
   - system_prompt: injects C's operating tips and T's tool reminder when enabled.
@@ -18,8 +18,8 @@ from tau2.agent.llm_agent import (
 from tau2.data_model.message import MultiToolMessage, AssistantMessage, ToolMessage
 from tau2.utils.llm_utils import generate
 
-from harness.config import HarnessConfig
-from harness import components
+from slm_harness.config import HarnessConfig
+from slm_harness import components
 
 
 class HarnessAgent(LLMAgent):
@@ -46,7 +46,7 @@ class HarnessAgent(LLMAgent):
         extra = []
         if self.cfg.C:                       # C: reusable operating tips
             extra.append(components.OPERATING_TIPS)
-        if self.cfg.T:                       # T: tool-name reminder (no removal in v0.1)
+        if self.cfg.T:                       # T: exact tool names in the prompt
             extra.append(components.tool_reminder(self.tools))
         return base + ("\n" + "\n".join(extra) if extra else "")
 

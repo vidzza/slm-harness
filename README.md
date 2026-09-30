@@ -1,197 +1,227 @@
-# Harness v0.2 — prototipo funcional (enchufado a τ-bench)
+# slm-harness
 
-Prototipo del harness de la tesis, conectado a **τ-bench** como agente, corriendo
-contra modelos locales de **Ollama** ($0). Permite testear el mismo modelo **con** y
-**sin** harness (baseline vs full) sobre las mismas tareas, y la ablación
-leave-one-out por componente.
+A component-wise agent harness for small language models (3–8B parameters),
+built to measure **how much of a small model's unreliability on multi-step
+tool-use tasks comes from the harness around it rather than from the model
+itself**.
 
-## Arquitectura
+This is the research code for the master's thesis *Harness-Based Architectures
+for Small Language Model Agents* (Alejandro Rodriguez, University of Texas at El
+Paso). It is a research prototype at the pilot stage, not a finished tool.
+
+> **Status (2026-09-29).** The harness runs end-to-end on one domain
+> (τ²-bench `retail`) with one model (Qwen2.5-7B via Ollama). On a 6-task
+> pilot it completed one task the unharnessed agent could not; on the full set
+> of 20 single-action tasks **neither arm completed any task**. What the harness
+> changes reliably is *behavior* — far fewer give-up attempts, more lookups and
+> write attempts, clean termination — not task success yet. Details and caveats
+> are in [Results so far](#results-so-far).
+
+---
+
+## Idea
+
+A small model that fails an agentic task is usually replaced by a larger one.
+This project tests the alternative: keep the model fixed and improve the
+software around it. The harness is split into six components, following the
+taxonomy of the *Agent Harness for LLM Agents* survey, and each one can be
+switched off on its own, so that the effect of the harness can be attributed to
+its parts (leave-one-out ablation).
+
+| Component | Role |
+|---|---|
+| **E** — Execution loop | step limit, repeat detection, termination |
+| **T** — Tool registry | argument grounding, tool exposure |
+| **C** — Context manager | what goes into the prompt, compaction |
+| **S** — State store | persistent workspace / run state |
+| **L** — Lifecycle hooks | policy checks, logging |
+| **V** — Evaluation interface | trajectory logs (always on) |
+
+## How it plugs into τ²-bench
+
+[τ²-bench](https://github.com/sierra-research/tau2-bench) separates the
+environment (tasks, tools, database, scoring) from the agent. `HarnessAgent`
+subclasses τ²-bench's own `LLMAgent` and overrides only two methods:
+
+- `system_prompt` — adds operating notes (C) and the exact tool names (T);
+- `_generate_next_message` — compaction (C), repeat detection (E), the gate
+  layer (T, L, E) and per-turn logging (V).
+
+With every flag off, `HarnessAgent` **is** τ²-bench's stock agent, so the
+baseline is not an agent written by us.
 
 ```
-τ-bench (entorno: tareas, tools, base de datos, oráculo)
-   │
-   └─ HarnessAgent  ← nuestro agente; subclase de LLMAgent
-        ├─ system_prompt        : C inyecta notas de operación · T inyecta tools
+τ²-bench (tasks, tools, DB, oracle)
+   └─ HarnessAgent(LLMAgent)
+        ├─ system_prompt           C: operating notes · T: tool names
         └─ _generate_next_message
-             ├─ C  compacta observaciones viejas
-             ├─ E  detecta acción repetida → nudge
-             ├─ generate() ──► modelo (Ollama)
-             ├─ check_gates()  ← T y L revisan la acción propuesta
-             │     └─ si rechaza: feedback al MODELO como tool fallido → regenera
-             └─ L/V  log JSONL por turno
+             ├─ C  compact old tool observations
+             ├─ E  repeated call? → add a note
+             ├─ generate() ──► model (Ollama, local)
+             ├─ check_gates()      T and L inspect the proposed action
+             │     └─ rejected → returned to the MODEL as a failed tool result
+             │                   → regenerate (≤ 2 retries)
+             └─ V  append one JSONL record per turn
 ```
 
-**Por qué el baseline es válido:** `HarnessAgent` solo sobrescribe dos métodos.
-Con todos los flags en off es *idénticamente* el `LLMAgent` de τ-bench — el
-baseline no es un agente escrito por nosotros.
+## What is implemented — and what is not
 
-## Archivos
-- `config.py` — los 6 flags (E, T, C, S, L, V) + presets `baseline`, `full`, `minus_*` y `ABLATION_SET`.
-- `components.py` — la lógica de los componentes y la **capa de gates**.
-- `agent.py` — `HarnessAgent` + el bucle de generación/rechazo/reintento.
-- `pilot.py` — corre el A/B y saca métricas.
-- `runs/` — salidas: `summary_*.json`, `turns_*.jsonl`.
-
-## Los gates (el mecanismo central)
-
-Un gate inspecciona la acción propuesta **antes** de que salga. Si la rechaza, el
-harness le devuelve al modelo un **resultado de tool fallido** explicando qué
-hizo mal, y el modelo **regenera** (hasta 2 reintentos).
-
-| Gate | Componente | Dispara cuando |
+| | Implemented | Not implemented yet |
 |---|---|---|
-| `post_action_done` | E | ya hubo un write exitoso y sigue llamando tools → `###STOP###` |
-| `guessed_email` | T | autentica con un email que el usuario nunca dio |
-| `bad_order_id` | T | usa un `#W...` que nadie proporcionó ni devolvió |
-| `first_turn` | L | primera acción es tool call en vez de saludar |
-| `premature_giveup` | L | `transfer_to_human_agents` sin haber hecho lookup |
-| `auth` | L | acción de escritura sin autenticación exitosa |
+| **E** | hard step limit; detection of two identical consecutive tool calls + a note to the model; closes the episode after a successful write | planning / re-planning |
+| **T** | grounding of emails, order ids and item ids (must appear in an earlier user message or tool result); tool list withdrawn on a retry when the right move is to talk to the user; exact tool names in the prompt | validation of arguments against the tool schemas |
+| **C** | fixed operating notes in the system prompt; truncation of old tool observations | memory retrieval |
+| **S** | — | **nothing: the flag has no effect**, so `minus_S` is currently identical to `full` |
+| **L** | policy-order checks (greet → authenticate → act); no transfer to a human before a lookup | human-in-the-loop gate |
+| **V** | one JSONL record per agent turn: action, gates fired, attempts, outcome | per-turn progress measure |
 
-**Tool subsetting (T).** Cuando la acción correcta es *hablarle al usuario*
-(`guessed_email`, `first_turn`, `auth`), el reintento se genera **sin la lista de
-tools**. Sin esto el modelo vuelve a alcanzar una tool aunque el feedback le diga
-que no: con `qwen2.5:7b` seguía inventando emails a través de 3 rechazos. Con
-subsetting, la acción correcta es la única disponible.
+All checks in **T** and **L** are written for the τ²-bench `retail` domain
+(tool names and identifier formats are hard-coded). Making them
+domain-independent is the next step.
 
-## Cómo correr
+## The gate layer
+
+A gate inspects a proposed action before it reaches the environment.
+
+| Gate | Owner | Fires when |
+|---|---|---|
+| `post_action_done` | E | a write already succeeded and the model keeps calling tools |
+| `first_turn` | L | the first action is a tool call instead of greeting the user |
+| `premature_giveup` | L | `transfer_to_human_agents` before any lookup |
+| `auth` | L | a write action before a *successful* authentication |
+| `guessed_email` | T | authentication with an email the user never wrote |
+| `bad_order_id` | T | an order id that no user message or tool result contains |
+| `ungrounded_item` | T | an item id (8+ digits) that nothing has shown the agent |
+
+Gates are checked in policy order, so the model is always told about the most
+basic violation first.
+
+**Why rejections go to the model, not the user.** The first version replaced a
+rejected action with a message to the user. The model never saw an error and
+proposed the same action again: in one 103-turn log, 53 turns were the same
+rejected email guess. Now a rejection is returned as a *failed tool result*
+that says what was wrong and what to do instead, and the model regenerates. When
+the right next step is to talk to the user, the retry is generated without the
+tool list, so the model cannot reach for a tool again. `recovery_rate` counts
+how often a rejection is followed by a valid action.
+
+## Results so far
+
+All runs: τ²-bench `retail`, `ollama/qwen2.5:7b` for both the agent and the
+simulated user, temperature 0, one trial, 25-step limit. Raw τ²-bench output and
+turn logs are in [`results/`](results/). Percentages of turns exclude the fixed
+opening greeting that τ²-bench inserts in every conversation.
+
+**Tier 1** = the 20 retail tasks whose reference solution needs exactly one
+write action (`scripts/select_tasks.py 1`).
+
+### 6 of the tier-1 tasks (harness before item-id grounding)
+
+| | baseline | full |
+|---|---|---|
+| tasks solved | 0/6 | **1/6** (task 83) |
+| ended at the step limit | 6/6 | 4/6 |
+| give-up attempts (% of turns) | 82% | 13% |
+
+### All 20 tier-1 tasks (current harness, with item-id grounding)
+
+| | baseline | full |
+|---|---|---|
+| tasks solved | **0/20** | **0/20** |
+| mean steps | 13.0 | 10.45 |
+| ended at the step limit | 20/20 | 11/20 |
+| give-up attempts (% of turns) | 186 (78%) | 14 (7%) |
+| lookups | 37 | 69 |
+| write attempts | 5 | 19 |
+| rejected actions → followed by a valid one | — | 107 → 86 (1 unrecovered) |
+| successfully authenticated | — | 13/20 |
+
+### What this does and does not show
+
+- The harness **changes behavior consistently**: in both runs the unharnessed
+  agent spends most of its turns trying to transfer to a human, and the
+  harnessed one investigates and attempts the task instead.
+- It **does not yet change task success**. The one success in the 6-task run
+  (task 83) did not repeat in the 20-task run, where task 83 never reached a
+  write. With one trial per task, the 6-task success should be treated as
+  anecdotal.
+- The simulated user is the same 7B model. Its mistakes are part of the
+  measurement (two runs ended with `user_stop`; one ended when an Ollama
+  request timed out after 600 s).
+
+### Known issues
+
+1. **Email-request loop (induced by the harness).** When `guessed_email`
+   rejects an invented email, the model's retry asks the user for their email.
+   In 12 of the 20 tasks the simulated user never gives one (it authenticates
+   by name and zip code instead), and the agent keeps asking: 12 times in task
+   36, 9 times in tasks 83 and 105. This is the same kind of problem as the
+   original livelock — a correction that points to a step the conversation
+   cannot provide — and is the first thing to investigate.
+2. **S is a no-op** (see above).
+3. **Retail-specific gates.** The harness cannot yet run on another domain.
+
+## Installation
+
+Requires [uv](https://github.com/astral-sh/uv), git, and
+[Ollama](https://ollama.com) with the models pulled
+(`ollama pull qwen2.5:7b`).
 
 ```bash
-cd /Users/alejandrorodriguezloya/Documents/thesis
-export HARNESS_MODEL=ollama/qwen2.5:7b HARNESS_DOMAIN=retail
-export HARNESS_NUM_TASKS=5 HARNESS_MAX_STEPS=30
-external/tau2-bench/.venv/bin/python harness/pilot.py run harness_baseline
-external/tau2-bench/.venv/bin/python harness/pilot.py run harness_full
-external/tau2-bench/.venv/bin/python harness/pilot.py compare
+./scripts/setup_tau2.sh        # clones tau2-bench at a pinned commit into third_party/,
+                               # creates .venv (Python 3.12), installs both packages
+source .venv/bin/activate
+python tests/test_gates.py     # 38 checks, no model or network needed
 ```
 
-Variables: `HARNESS_MODEL` (`ollama/<nombre>`), `HARNESS_DOMAIN`
-(retail/airline/mock/telecom), `HARNESS_NUM_TASKS`, `HARNESS_MAX_STEPS`,
-`HARNESS_TASK_IDS` (ids específicos, sobreescribe NUM_TASKS).
+## Running
 
-**Los dos brazos deben correrse con las mismas variables.** `compare` se niega a
-imprimir la tabla si detecta condiciones distintas.
+```bash
+export HARNESS_MODEL=ollama/qwen2.5:7b HARNESS_DOMAIN=retail HARNESS_MAX_STEPS=25
+export HARNESS_TASK_IDS=$(python scripts/select_tasks.py 1 2>/dev/null)   # tier 1
 
-Modelos disponibles localmente: `qwen2.5:7b`, `llama3.1:8b`, `phi4-mini`
-(los tres de la tesis) + `qwen3:8b`, `qwen2.5-coder:7b`.
+python scripts/pilot.py run harness_baseline
+python scripts/pilot.py run harness_full
+python scripts/pilot.py compare          # refuses to compare runs with different settings
+python scripts/report_ab.py              # markdown table incl. behavior breakdown
+python scripts/analyze_failures.py       # where in the flow each failed run stopped
+python scripts/pilot.py ablate           # all 7 configurations (baseline, full, minus_*)
+```
 
-## Métricas del log de turnos
-
-Cada turno emite un registro JSONL con:
-- `gates_fired` — qué gates rechazaron acciones en ese turno
-- `outcome` — `clean` (válida a la primera) · `recovered` (rechazada y luego
-  corregida por el modelo) · `fallback` (agotó reintentos) · `terminal` (E cerró)
-- `attempts` — cuántas generaciones tomó
-- `repeat_detected` — E detectó acción repetida
-
-`recovery_rate = recovered / (recovered + fallback)` es la métrica central de
-v0.2: de las veces que el harness rechazó una acción, cuántas terminaron en una
-acción válida.
-
-## Resultados
-
-Las tareas se eligen por **tier de dificultad** (número de acciones requeridas por
-el oráculo) con `select_tasks.py`. Correr "las primeras N tareas" no es un
-diseño: en retail las primeras son de las más difíciles.
-
-### Tier 1 (factibilidad) — 6 tareas de una acción, `qwen2.5:7b`, 25 pasos
-
-| métrica | baseline | full harness |
+| Variable | Meaning | Default |
 |---|---|---|
-| **pass^1 / reward** | **0.00** | **0.17** |
-| terminación limpia | 0/6 | **2/6** |
-| pasos promedio | 13.0 | **11.5** |
-| topó el límite | 6/6 | **4/6** |
-| intentos de rendirse | **59** (82% de turnos) | **8** (13%) |
-| lookups | 12 | **21** |
-| acciones de escritura | 1 | **17** |
-| rechazos recuperados | — | 15 de 18 |
-| rechazos sin salida | — | **0** |
-| tasa de recuperación | — | **1.00** |
+| `HARNESS_MODEL` | LiteLLM model string | `ollama/qwen2.5:7b` |
+| `HARNESS_DOMAIN` | τ²-bench domain | `retail` |
+| `HARNESS_TASK_IDS` | comma-separated task ids | — |
+| `HARNESS_NUM_TASKS` | first N tasks, if no ids given | `2` |
+| `HARNESS_MAX_STEPS` | step limit | `12` |
+| `HARNESS_RUNS_DIR` | where summaries and turn logs go | `runs/` |
 
-**Todas las facetas se mueven juntas.** El agente con harness completa una tarea;
-el baseline ninguna. El oráculo lo confirma por sus dos criterios (`db_match:
-true`, `action_match: true`) — no es un atajo.
-
-**La trayectoria exitosa** (tarea 83) es exactamente el flujo que el harness
-busca producir:
+## Repository layout
 
 ```
-saluda y pide identidad                          (L: no actúa de inmediato)
-find_user_id_by_name_zip  → chen_silva_7485      (autenticado)
-get_user_details          → pedidos reales
-get_order_details(#W9571698)                     (T: id del tool, no inventado)
-return_delivered_order_items(credit_card)
-   → Error: "Payment method should be the original payment method"
-return_delivered_order_items(gift_card_7250692)  (el modelo se recupera solo)
-   → éxito
-###STOP###                                       (E: cierre limpio → el oráculo evalúa)
+slm_harness/        the harness: config.py (flags, presets), components.py (mechanisms, gates),
+                    agent.py (HarnessAgent)
+scripts/            setup, runner, task selection, reports, failure analysis
+tests/test_gates.py checks that each flag turns off exactly its own gates, no false positives
+results/            raw output of the pilot runs reported above
 ```
 
-La recuperación a media trayectoria la hizo **el modelo** leyendo el error de la
-herramienta. El harness aportó las *condiciones* para que fuera posible (un id
-real, una sesión autenticada), no la recuperación.
+## Next steps
 
-### Tier 3 (estrés) — 5 tareas de 5+ acciones
+1. Investigate the email-request loop.
+2. Move the retail-specific details (tool names, identifier formats, policy
+   order) out of the mechanisms, so the same harness can run on other domains.
+3. Connect [AgentBoard](https://github.com/hkust-nlp/AgentBoard), whose
+   *progress rate* measures how far an agent gets in a task it does not
+   finish, and check that its baseline reproduces the published numbers.
+4. Compare small models against a larger one (Qwen2.5-14B) on the same tasks,
+   then run the ablation.
 
-Reward 0 en ambos brazos y pasos idénticos (16.0 vs 16.0): sin señal en éxito ni
-eficiencia. Pero ambos brazos usan exactamente 75 turnos y el baseline gasta 53
-(**71%**) intentando transferir a un humano, contra 4 del full — **abandono
-prematuro −92%**.
+## References
 
-> **Nota metodológica.** En el tier 3, un índice agregado de "confiabilidad"
-> habría reportado *cero efecto*. El efecto solo se ve porque la confiabilidad se
-> mide como **facetas separadas y contables**. Valida §4.4 del manuscrito.
+- τ²-bench / τ-bench — Yao et al., 2024, [arXiv:2406.12045](https://arxiv.org/abs/2406.12045)
+- Agent Harness for LLM Agents: A Survey — Meng et al., 2026, [repository](https://github.com/Gloriaameng/Awesome-Agent-Harness)
+- AgentBoard — Ma et al., NeurIPS 2024, [arXiv:2401.13178](https://arxiv.org/abs/2401.13178)
 
-### Corrección respecto a v0.1
-El README anterior reportaba pasos 16 → 13.2 y límite 5/5 → 4/5 como mejoras del
-harness. Con el livelock arreglado esas diferencias **desaparecen** en el tier 3
-(16 vs 16, 5/5 vs 5/5). Aquella "eficiencia" era un artefacto: el agente parecía
-más eficiente porque se descarrilaba antes, no porque trabajara mejor.
-
-### Aviso de instrumentación (importante)
-Llegar al reward>0 requirió arreglar una falla **del propio harness**: el regex de
-email absorbía el punto final de la oración, así que un correo escrito como
-*"my email is a@b.com."* se guardaba con el punto y nunca coincidía con el
-argumento del modelo. **El guardrail rechazaba la acción correcta** — 37 de 41
-rechazos eran este falso positivo, y el agente se quedaba pidiendo un dato que ya
-tenía.
-
-Las métricas agregadas lo escondían por completo: conteo de rechazos alto y
-recuperación 1.00, que se leen como un guardrail sano. Solo apareció leyendo las
-transcripciones. **Un guardrail que rechaza acciones correctas es peor que no
-tener guardrail**, porque consume el presupuesto de pasos aparentando funcionar.
-`test_gates.py` tiene ahora casos de regresión para identificadores dentro de
-oraciones con puntuación normal.
-
-## Qué cambió de v0.1 a v0.2 (y por qué importa)
-
-v0.1 se reportó como funcional, pero al leer los logs tenía cuatro defectos:
-
-1. **Los gates bloqueaban sin corregir.** El rechazo reemplazaba la respuesta con
-   texto dirigido al *usuario*; el modelo nunca veía un error y reintentaba lo
-   mismo. En un log de 103 turnos, **53 fueron el mismo bloqueo de email**. No era
-   un harness funcionando: era un livelock.
-2. **El guardrail de auth estaba desarmado.** `_attempted_auth` daba por
-   autenticado un intento *fallido*, así que un solo email inventado lo apagaba
-   para el resto de la corrida.
-3. **Grounding con falso positivo.** `bad_order_id` bloqueaba order ids que el
-   **usuario había escrito en el chat** — comportamiento correcto, castigado.
-4. **Métrica mal nombrada.** `auth_gates` contaba *cualquier* gate.
-
-Un quinto defecto lo encontró `test_gates.py`: el **orden** de los gates. Un write
-sin autenticar y con order id no grounded disparaba `bad_order_id`, cuya
-corrección ("lista los pedidos del usuario") el agente **no puede ejecutar** sin
-autenticarse primero. Ahora el orden sigue la precedencia de la política.
-
-### Hallazgo para la tesis
-Que un guardrail *bloquee* no basta: **un guardrail que solo bloquea produce
-livelock en modelos pequeños**. Lo que funciona es rechazar + explicar por el
-canal de error + restringir el espacio de acciones (subsetting). Esto es
-directamente un resultado de RQ2 (qué mecanismo del componente importa), no solo
-una nota de implementación. Está en `thesis.tex` §3.5 y Fig. 3.3.
-
-## Limitaciones actuales
-- **S** es mínimo en τ-bench (no hay filesystem); su valor se vería en tareas tipo pipeline.
-- Los gates son **específicos de retail** (nombres de tools hardcodeados); generalizar por dominio.
-- El usuario simulado corre con el **mismo modelo pequeño**, lo que introduce un confound (decisión pendiente con la asesora).
-- Muestra chica — es un piloto, no evidencia final.
+No license has been chosen yet; all rights reserved while the repository is private.

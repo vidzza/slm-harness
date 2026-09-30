@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "slm-harness"
+version = "0.2.0"
+description = "A component-wise, toggleable agent harness for small language models, evaluated on tau2-bench."
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+authors = [{ name = "Alejandro Rodriguez" }]
+# tau2-bench is not listed here: it must be installed from source (see
+# scripts/setup_tau2.sh) because it locates its task data relative to its
+# source tree.
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["slm_harness"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

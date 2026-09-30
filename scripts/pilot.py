@@ -1,35 +1,32 @@
 """Pilot runner: first A/B test of a small model WITH vs WITHOUT the harness,
 using tau2-bench tasks against a local Ollama model.
 
-Usage (with the tau2 venv python):
-    python harness/pilot.py run harness_baseline   # one configuration
-    python harness/pilot.py run harness_full
-    python harness/pilot.py compare                # RQ1: baseline vs full
-    python harness/pilot.py ablate                 # RQ2: the whole leave-one-out set
-    python harness/pilot.py report                 # re-print the ablation table
+Usage:
+    python scripts/pilot.py run harness_baseline   # one configuration
+    python scripts/pilot.py run harness_full
+    python scripts/pilot.py compare                # baseline vs full
+    python scripts/pilot.py ablate                 # the whole leave-one-out set
+    python scripts/pilot.py report                 # re-print the ablation table
 
-Env overrides: HARNESS_MODEL, HARNESS_DOMAIN, HARNESS_NUM_TASKS, HARNESS_MAX_STEPS
+Env overrides: HARNESS_MODEL, HARNESS_DOMAIN, HARNESS_NUM_TASKS, HARNESS_MAX_STEPS,
+HARNESS_TASK_IDS, HARNESS_RUNS_DIR
 """
 import json
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
+from slm_harness.config import HarnessConfig
+from slm_harness.agent import make_factory
 
-from harness.config import HarnessConfig
-from harness.agent import make_factory
-
-MODEL = os.environ.get("HARNESS_MODEL", "ollama/qwen2.5-coder:7b")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MODEL = os.environ.get("HARNESS_MODEL", "ollama/qwen2.5:7b")
 DOMAIN = os.environ.get("HARNESS_DOMAIN", "retail")
 NUM_TASKS = int(os.environ.get("HARNESS_NUM_TASKS", "2"))
 MAX_STEPS = int(os.environ.get("HARNESS_MAX_STEPS", "12"))
 # Optional: comma-separated specific task ids (e.g. "50,73,75"). Overrides NUM_TASKS.
 TASK_IDS = [t.strip() for t in os.environ.get("HARNESS_TASK_IDS", "").split(",") if t.strip()]
 
-RUNS_DIR = os.path.join(HERE, "runs")
+RUNS_DIR = os.environ.get("HARNESS_RUNS_DIR", os.path.join(ROOT, "runs"))
 os.makedirs(RUNS_DIR, exist_ok=True)
 
 

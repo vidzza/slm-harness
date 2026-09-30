@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
+.pytest_cache/
+
+# tau2-bench source checkout (created by scripts/setup_tau2.sh)
+third_party/
+
+# local run output (curated runs live in results/)
+runs/

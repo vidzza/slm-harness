@@ -1,0 +1,61 @@
+{
+  "agent": "harness_full",
+  "model": "ollama/qwen2.5:7b",
+  "domain": "retail",
+  "max_steps": 25,
+  "task_ids": [
+    "36",
+    "50",
+    "70",
+    "73",
+    "75",
+    "77",
+    "79",
+    "80",
+    "82",
+    "83",
+    "84",
+    "85",
+    "88",
+    "89",
+    "90",
+    "93",
+    "94",
+    "105",
+    "106",
+    "108"
+  ],
+  "num_tasks_requested": null,
+  "num_sims": 20,
+  "avg_reward": 0.0,
+  "pass_1": 0.0,
+  "avg_steps": 10.45,
+  "hit_step_limit": 11,
+  "loops_detected": 41,
+  "gates_total": 107,
+  "gates_by_name": {
+    "premature_giveup": 18,
+    "guessed_email": 52,
+    "bad_order_id": 19,
+    "auth": 7,
+    "ungrounded_item": 5,
+    "post_action_done": 6
+  },
+  "recovered": 86,
+  "deadlocked": 1,
+  "recovery_rate": 0.9885,
+  "outcomes": {
+    "recovered": 86,
+    "clean": 115,
+    "fallback": 1,
+    "terminal": 6
+  },
+  "avg_agent_cost": 0.0,
+  "termination": {
+    "TerminationReason.MAX_STEPS": 11,
+    "TerminationReason.USER_STOP": 2,
+    "TerminationReason.INFRASTRUCTURE_ERROR": 1,
+    "TerminationReason.AGENT_STOP": 5,
+    "TerminationReason.TOO_MANY_ERRORS": 1
+  }
+}

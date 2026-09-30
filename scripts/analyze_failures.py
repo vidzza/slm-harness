@@ -5,12 +5,12 @@ the required flow (authenticate -> look up -> write) and, for write failures,
 groups the tool errors by kind. That is what decides which component to work on
 next, so it belongs in the protocol rather than in ad-hoc debugging.
 
-Usage: python harness/analyze_failures.py [<simulation dir name>]
+Usage: python scripts/analyze_failures.py [<simulation dir name>]
 """
 import json, sys, os, glob, collections
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SIMS = os.path.join(ROOT, "external/tau2-bench/data/simulations")
+from tau2.utils.utils import DATA_DIR
+SIMS = os.path.join(DATA_DIR, "simulations")
 
 WRITE_PREFIXES = ("return_", "cancel_", "exchange_", "modify_")
 AUTH_PREFIX = "find_user_id"

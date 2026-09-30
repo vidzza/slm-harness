@@ -1,0 +1,47 @@
+{
+  "agent": "harness_baseline",
+  "model": "ollama/qwen2.5:7b",
+  "domain": "retail",
+  "max_steps": 25,
+  "task_ids": [
+    "36",
+    "50",
+    "70",
+    "73",
+    "75",
+    "77",
+    "79",
+    "80",
+    "82",
+    "83",
+    "84",
+    "85",
+    "88",
+    "89",
+    "90",
+    "93",
+    "94",
+    "105",
+    "106",
+    "108"
+  ],
+  "num_tasks_requested": null,
+  "num_sims": 20,
+  "avg_reward": 0.0,
+  "pass_1": 0.0,
+  "avg_steps": 13.0,
+  "hit_step_limit": 20,
+  "loops_detected": 0,
+  "gates_total": 0,
+  "gates_by_name": {},
+  "recovered": 0,
+  "deadlocked": 0,
+  "recovery_rate": null,
+  "outcomes": {
+    "clean": 240
+  },
+  "avg_agent_cost": 0.0,
+  "termination": {
+    "TerminationReason.MAX_STEPS": 20
+  }
+}

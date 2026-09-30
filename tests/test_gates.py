@@ -3,14 +3,13 @@
 RQ2's validity rests on this: if `minus_T` still ran T's gates, the leave-one-out
 comparison would measure nothing. Fast, no LLM, no network.
 
-Run:  external/tau2-bench/.venv/bin/python harness/test_gates.py
+Run:  python tests/test_gates.py
 """
-import sys, os
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sys
 
 from types import SimpleNamespace as NS
-from harness.config import HarnessConfig, ABLATION_SET
-from harness import components as K
+from slm_harness.config import HarnessConfig, ABLATION_SET
+from slm_harness import components as K
 
 def call(name, **args):  return NS(name=name, arguments=args, id=f"id_{name}")
 def asst(*calls, content=""): return NS(role="assistant", content=content, tool_calls=list(calls) or None)
@@ -127,4 +126,12 @@ for name in ABLATION_SET:
 print("\n" + ("="*58))
 print(f"{'ALL CHECKS PASSED' if not FAILS else 'FAILURES: ' + ', '.join(FAILS)}")
 print("="*58)
-sys.exit(1 if FAILS else 0)
+
+
+def test_all_gate_checks_pass():
+    """pytest entry point: the checks above run at import time."""
+    assert not FAILS, FAILS
+
+
+if __name__ == "__main__":
+    sys.exit(1 if FAILS else 0)

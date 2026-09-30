@@ -1,4 +1,4 @@
-"""Harness components (v0.1) — the behaviors that the flags in config.py switch on.
+"""Harness components: the behaviors that the flags in config.py switch on.
 
 These operate on top of tau2-bench's message stream, so they are deliberately
 safe (they never remove tools or drop messages, which would break the task).

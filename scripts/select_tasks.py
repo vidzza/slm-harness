@@ -6,15 +6,15 @@ difficulty happens to sit at the top of the file, which for retail is the hard
 end. This script makes tier selection explicit and reproducible.
 
 Usage:
-    python harness/select_tasks.py              # show the distribution
-    python harness/select_tasks.py 1            # ids of all 1-action tasks
-    python harness/select_tasks.py 1 --writes   # only those needing a write
+    python scripts/select_tasks.py              # show the distribution
+    python scripts/select_tasks.py 1            # ids of all 1-action tasks
+    python scripts/select_tasks.py 1 --writes   # only those needing a write
 """
 import json, sys, os, collections
 
 DOMAIN = os.environ.get("HARNESS_DOMAIN", "retail")
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TASKS = os.path.join(ROOT, "external/tau2-bench/data/tau2/domains", DOMAIN, "tasks.json")
+from tau2.utils.utils import DATA_DIR
+TASKS = os.path.join(DATA_DIR, "tau2", "domains", DOMAIN, "tasks.json")
 
 WRITES = {"exchange_delivered_order_items", "cancel_pending_order",
           "return_delivered_order_items", "modify_pending_order_items",
