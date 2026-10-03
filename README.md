@@ -145,6 +145,12 @@ instead of → 71.1%. The harness hurts exploration-heavy levels (KeyCorridor, F
 Leave-one-out: T and C carry most of the effect; L adds nothing measurable. See
 `RESUMEN.md` (Spanish) and the two `REPORT.md` files for all tables and caveats.
 
+**2026-10-03 — run-to-run variance** (28 tasks, temperature 0.7, 3 seeds;
+[`results/2026-10-03_variance_qwen2.5-7b/`](results/2026-10-03_variance_qwen2.5-7b/)):
+baseline 36.9 ± 6.5% progress, v2 67.6 ± 1.5%, v3 70.1 ± 2.3%. Harness − baseline:
++30.6 points, 95% interval [+18.3, +43.8]. v3 − v2: +2.5 [−1.8, +8.5], not
+distinguishable; v3 removes v2's false positives and is now the main version.
+
 ## Known limitations
 
 - Only BabyAI has a profile so far.
