@@ -202,8 +202,21 @@ def test_minus_C_keeps_full_history_and_no_notes(classes):
     ("go to red ball 1", True), ("pick up blue key 2", True), ("turn left", True),
     ("toggle and go through yellow door 1", True), ("check valid actions", True),
     ("Go To Red Ball 1.", True), ("go to red ball", False), ("walk north", False),
-    ("pickup red ball 1", True), ("go to blue locked door 1", True),
+    ("pickup red ball 1", True), ("go to blue locked door 1", True), ("drop red key 1", True),
     ("toggle and go through green closed door 2", True),
 ])
 def test_profile_grammar(action, ok):
     assert babyai.parse(action)[0] is ok
+
+
+def test_T_repairs_drop_with_an_object(classes):
+    obs = OBS_BALL.replace("You are not carrying anything.", "You are carrying a blue key.")
+    h, _ = make(classes, "full", ["drop blue key 1"], obs=obs)
+    assert h.run()[1] == "drop"
+
+
+def test_T_grounds_against_last_view_after_a_failed_action(classes):
+    h, llm = make(classes, "full", ["go to red ball 1"])
+    h.update("walk north", "The action is not recognized. Please check valid actions.")
+    assert h.run()[1] == "go to red ball 1"
+    assert len(llm.prompts) == 1
