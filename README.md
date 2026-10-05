@@ -150,6 +150,16 @@ Leave-one-out: T and C carry most of the effect; L adds nothing measurable. See
 baseline 36.9 ± 6.5% progress, v2 67.6 ± 1.5%, v3 70.1 ± 2.3%. Harness − baseline:
 +30.6 points, 95% interval [+18.3, +43.8]. v3 − v2: +2.5 [−1.8, +8.5], not
 distinguishable; v3 removes v2's false positives and is now the main version.
+v4 (E names the actions already tried from the current view): 70.1 ± 5.5%, v4 − v3
++0.0 [−4.5, +4.3]; it does not repair the exploration levels and is not merged.
+
+**Dashboard.** `python scripts/dashboard.py` writes `dashboard/index.html` and
+`dashboard/figures/*.png` from every run under `runs/`: baseline coverage per
+(model, tasks, temperature), comparison tables with bootstrap intervals, progress
+curves, failure types and per-level changes. AgentBoard's own panel (a W&B web
+report) is disabled so that no data leaves the machine. Since 2026-10-04 each
+`summary.json` also records the harness commit, AgentBoard commit, Ollama version
+and model digest, so a stored baseline can be checked for comparability.
 
 ## Known limitations
 
