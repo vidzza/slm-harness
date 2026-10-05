@@ -1,0 +1,74 @@
+{
+  "env": "babyai",
+  "model": "qwen2.5:7b",
+  "config": "full",
+  "flags": {
+    "E": true,
+    "T": true,
+    "C": true,
+    "S": true,
+    "L": true
+  },
+  "ids": [
+    0,
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    28,
+    32,
+    36,
+    40,
+    44,
+    48,
+    52,
+    56,
+    60,
+    64,
+    68,
+    72,
+    76,
+    80,
+    84,
+    88,
+    92,
+    96,
+    100,
+    104,
+    108
+  ],
+  "n": 28,
+  "success_rate": 0.5357,
+  "progress_rate": 0.6649,
+  "grounding_acc": 0.8951,
+  "mean_steps": 17.4643,
+  "n_easy": 21,
+  "success_rate_easy": 0.6667,
+  "progress_rate_easy": 0.7619,
+  "n_hard": 7,
+  "success_rate_hard": 0.1429,
+  "progress_rate_hard": 0.3738,
+  "llm_calls": 573,
+  "prompt_tokens": 1000421,
+  "completion_tokens": 3266,
+  "seconds": 1089.1,
+  "settings": {
+    "llm": {
+      "temperature": 0.7,
+      "max_tokens": 100
+    },
+    "seed": 3,
+    "agent": {
+      "memory_size": 100,
+      "need_goal": true
+    },
+    "run": {
+      "max_num_steps": 30
+    },
+    "num_ctx": 8192,
+    "prompt_format": "chat",
+    "quirk_rewrite": true
+  }
+}

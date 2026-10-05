@@ -15,6 +15,7 @@ Output goes to runs/<env>/<model>/<config>/:
 import argparse
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -40,6 +41,29 @@ def parse_ids(spec, n_total):
         else:
             ids.append(int(part))
     return ids
+
+
+def provenance(model):
+    """Which code, server and weights produced a run, so a later run can be
+    checked for comparability (a baseline is reusable only if these match)."""
+    def sh(*cmd, cwd=ROOT):
+        try:
+            return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
+                                  timeout=20).stdout.strip()
+        except Exception:
+            return None
+    digest = None
+    for line in (sh("ollama", "list") or "").splitlines()[1:]:
+        parts = line.split()
+        if parts and parts[0] == model:
+            digest = parts[1]
+    return {"harness_commit": sh("git", "rev-parse", "--short", "HEAD"),
+            "harness_dirty": bool(sh("git", "status", "--porcelain", "--untracked-files=no")),
+            "agentboard_commit": sh("git", "rev-parse", "--short", "HEAD",
+                                    cwd=ROOT / "third_party" / "AgentBoard"),
+            "ollama_version": (sh("ollama", "--version") or "").split()[-1] or None,
+            "model_digest": digest,
+            "started": time.strftime("%Y-%m-%d %H:%M:%S")}
 
 
 def run_one(env, model, config, ids=None, out=None, ctx=8192, prompt_format="chat",
@@ -72,6 +96,7 @@ def run_one(env, model, config, ids=None, out=None, ctx=8192, prompt_format="cha
         agent.oracle_valid_actions = ab.watch_env(task)
     ids = parse_ids(ids, len(task.env_configs)) if not isinstance(ids, list) else ids
 
+    prov = provenance(model)
     print(f">>> {env} | {model} | {cfg.name} | {len(ids)} tasks -> {out}", flush=True)
     t0 = time.time()
     rows = ab.evaluate(task, ids)
@@ -89,6 +114,7 @@ def run_one(env, model, config, ids=None, out=None, ctx=8192, prompt_format="cha
         "settings": {"llm": llm_args, "seed": seed, "agent": ab.AGENT, "run": ab.RUN, "num_ctx": ctx,
                      "prompt_format": prompt_format,
                      "quirk_rewrite": bool(getattr(PROFILES[env], "QUIRK_REWRITES", []))},
+        "provenance": prov,
     }
     with open(out / "summary.json", "w") as f:
         json.dump(summary, f, indent=2)
