@@ -141,7 +141,7 @@ reports in [`results/2026-09-30_babyai_qwen2.5-7b/`](results/2026-09-30_babyai_q
 Progress higher on 53 tasks, lower on 8 (sign test p = 3e-9). About half of the gain comes from
 correcting a benchmark inconsistency ("pick up" in the instruction vs. "pickup" in the
 environment): without that correction, on a 28-task subset, progress goes 36.3% → 54.8%
-instead of → 71.1%. The harness hurts exploration-heavy levels (KeyCorridor, FindObj).
+instead of → 71.1%. In that single run the harness hurt exploration-heavy levels (KeyCorridor, FindObj); the later sampled runs do not show this (see the variance results), so it is unresolved.
 Leave-one-out: T and C carry most of the effect; L adds nothing measurable. See
 `RESUMEN.md` (Spanish) and the two `REPORT.md` files for all tables and caveats.
 

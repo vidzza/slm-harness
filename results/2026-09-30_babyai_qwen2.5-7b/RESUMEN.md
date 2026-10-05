@@ -68,7 +68,7 @@ los pasos del baseline eran acciones que el entorno no reconoce.
    harness manda la forma que el entorno acepta. Sin esa corrección el harness sigue mejorando
    mucho (36.3 → 54.8 de progreso; 25.0 → 46.4 de éxito en 28 tareas), pero no 71. Todo el aporte
    medible de T en esta muestra coincide con esa corrección (−16.4 en ambos casos).
-2. **El harness empeora las tareas de exploración.** Por nivel: KeyCorridor −21, FindObj −15,
+2. **El harness empeora las tareas de exploración (en esta corrida).** *Actualización 2026-10-04: en las corridas repetidas con muestreo (`results/2026-10-03_variance_qwen2.5-7b/`) las 5 tareas de exploración del subconjunto mejoran con el harness (22.3% → 40.3%); con tan pocas tareas no es concluyente en ningún sentido.* Por nivel: KeyCorridor −21, FindObj −15,
    GoToSeq −10, Open −8. Ahí revisitar una vista es normal y la nota de ciclos de E estorba.
    En cambio gana mucho en recoger/abrir/desbloquear (Pickup*, Unlock*, OpenRedDoor: +25 a +87).
 3. **Falsos positivos:** 6 de 530 rechazos fueron acciones válidas (el harness revisaba contra un
