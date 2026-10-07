@@ -130,10 +130,11 @@ results/           curated outputs (pilot_tau2/ = discontinued τ²-bench pilot)
 
 ## Results
 
-**2026-09-30 — Qwen2.5-7B on all 112 BabyAI tasks** (one run, temperature 0; full data and
+**2026-09-30 — Qwen2.5-7B on all 112 BabyAI tasks** (one run, temperature 0, harness before the
+two corrections described below; full data and
 reports in [`results/2026-09-30_babyai_qwen2.5-7b/`](results/2026-09-30_babyai_qwen2.5-7b/)):
 
-| | Baseline (AgentBoard's agent) | Full harness (v2) |
+| | Baseline (AgentBoard's agent) | Harness |
 |---|---|---|
 | Progress rate | 41.7% | 66.5% |
 | Success rate | 25.9% | 57.1% |
@@ -148,13 +149,16 @@ Leave-one-out: T and C carry most of the effect; L adds nothing measurable. See
 
 **2026-10-03 — run-to-run variance** (28 tasks, temperature 0.7, 3 seeds;
 [`results/2026-10-03_variance_qwen2.5-7b/`](results/2026-10-03_variance_qwen2.5-7b/)):
-baseline 36.9 ± 6.5% progress, v2 67.6 ± 1.5%, v3 70.1 ± 2.3%. Harness − baseline:
-+30.6 points, 95% interval [+18.3, +43.8]. v3 − v2: +2.5 [−1.8, +8.5], not
-distinguishable; v3 removes v2's false positives and is now the main version.
-v4 (E names the actions already tried from the current view): 70.1 ± 5.5%, v4 − v3
-+0.0 [−4.5, +4.3]; it does not repair the exploration levels and is not merged.
+baseline 36.9 ± 6.5% progress, harness 70.1 ± 2.3%; difference +33.2 points, 95% interval
+[+21.2, +46.1]. The same protocol decides which changes to the harness are kept. Two
+corrections (checks use the last real view instead of an error message; "drop <obj>" is sent
+as "drop") removed all false rejections with no measurable change in progress (+2.5
+[−1.8, +8.5]) and were kept. A loop note listing the actions already tried from the current
+view made no difference (+0.0 [−4.5, +4.3]) and was not kept. Run folders are named after
+these development states (`v2_*` before the corrections, `v3_*` with them, `v4_*` the
+loop-note test).
 
-**2026-10-07 — a second model** (28 tasks, temperature 0, one run each, harness v3;
+**2026-10-07 — a second model** (28 tasks, temperature 0, one run each, current harness;
 [`results/2026-10-07_models/`](results/2026-10-07_models/)):
 
 | | Progress, without → with harness | Success, without → with harness |
