@@ -1,0 +1,7 @@
+2026-10-04 20:32:06  smoke llama3.1:8b
+2026-10-04 20:41:18  start llama3.1:8b baseline
+2026-10-04 21:00:18  done llama3.1:8b baseline (exit 0)
+2026-10-04 21:00:19  start llama3.1:8b full
+2026-10-07 13:40:08  done llama3.1:8b full (exit 0)
+2026-10-07 13:40:08  smoke phi4-mini
+2026-10-07 13:50:05  STOPPED by user request (phi4-mini and mistral to run on a server)

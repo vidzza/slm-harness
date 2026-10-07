@@ -1,0 +1,82 @@
+{
+  "env": "babyai",
+  "model": "llama3.1:8b",
+  "config": "baseline",
+  "flags": {
+    "E": false,
+    "T": false,
+    "C": false,
+    "S": false,
+    "L": false
+  },
+  "ids": [
+    0,
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    28,
+    32,
+    36,
+    40,
+    44,
+    48,
+    52,
+    56,
+    60,
+    64,
+    68,
+    72,
+    76,
+    80,
+    84,
+    88,
+    92,
+    96,
+    100,
+    104,
+    108
+  ],
+  "n": 28,
+  "success_rate": 0.0714,
+  "progress_rate": 0.247,
+  "grounding_acc": 0.7571,
+  "mean_steps": 28.3571,
+  "n_easy": 21,
+  "success_rate_easy": 0.0952,
+  "progress_rate_easy": 0.2698,
+  "n_hard": 7,
+  "success_rate_hard": 0.0,
+  "progress_rate_hard": 0.1786,
+  "llm_calls": 794,
+  "prompt_tokens": 1602854,
+  "completion_tokens": 16804,
+  "seconds": 1138.1,
+  "settings": {
+    "llm": {
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "seed": 0,
+    "agent": {
+      "memory_size": 100,
+      "need_goal": true
+    },
+    "run": {
+      "max_num_steps": 30
+    },
+    "num_ctx": 8192,
+    "prompt_format": "chat",
+    "quirk_rewrite": true
+  },
+  "provenance": {
+    "harness_commit": "c29a674",
+    "harness_dirty": false,
+    "agentboard_commit": "bb7255e",
+    "ollama_version": "0.32.5",
+    "model_digest": "46e0c10c039e",
+    "started": "2026-10-04 20:41:20"
+  }
+}
