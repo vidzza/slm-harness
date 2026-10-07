@@ -9,10 +9,11 @@ Research code for the master's thesis *Harness-Based Architectures for Small
 Language Model Agents* (Alejandro Rodriguez, University of Texas at El Paso).
 It is a research prototype under active development.
 
-> **Status (2026-09-29).** Rebuilt on [AgentBoard](https://github.com/hkust-nlp/AgentBoard)
-> (NeurIPS 2024). Running on the BabyAI environment with local models through
-> Ollama. First results (Qwen2.5-7B, 112 tasks) are below. The earlier τ²-bench pilot is discontinued (tag
-> `v0.2-tau2-pilot`, raw outputs in [`results/pilot_tau2/`](results/pilot_tau2/)).
+> **Status (2026-10-07).** Built on [AgentBoard](https://github.com/hkust-nlp/AgentBoard)
+> (NeurIPS 2024), BabyAI environment, local models through Ollama. Results so far:
+> Qwen2.5-7B (112 tasks, ablation, repeated runs) and Llama-3.1-8B (28 tasks).
+> Phi-4-mini and Mistral-7B with the harness are pending. The earlier τ²-bench pilot is
+> discontinued (tag `v0.2-tau2-pilot`, raw outputs in [`results/pilot_tau2/`](results/pilot_tau2/)).
 
 ---
 
@@ -152,6 +153,21 @@ baseline 36.9 ± 6.5% progress, v2 67.6 ± 1.5%, v3 70.1 ± 2.3%. Harness − ba
 distinguishable; v3 removes v2's false positives and is now the main version.
 v4 (E names the actions already tried from the current view): 70.1 ± 5.5%, v4 − v3
 +0.0 [−4.5, +4.3]; it does not repair the exploration levels and is not merged.
+
+**2026-10-07 — a second model** (28 tasks, temperature 0, one run each, harness v3;
+[`results/2026-10-07_models/`](results/2026-10-07_models/)):
+
+| | Progress, without → with harness | Success, without → with harness |
+|---|---|---|
+| Qwen2.5-7B | 36.3% → 67.9% | 25.0% → 50.0% |
+| Llama-3.1-8B | 24.7% → 59.5% | 7.1% → 39.3% |
+
+The harness was developed on Qwen2.5-7B and applied to Llama-3.1-8B unchanged. For
+reference, AgentBoard's published results on the same 28 tasks (no harness, 2023):
+GPT-4 72.9% progress, GPT-3.5-Turbo 55.4%, Llama-2-70B 22.9%. These come from a
+different setup and the larger models did not get the "pickup" correction, so they are
+reference points, not a controlled comparison. Phi-4-mini and Mistral-7B with the
+harness: pending.
 
 **Dashboard.** `python scripts/dashboard.py` writes `dashboard/index.html` and
 `dashboard/figures/*.png` from every run under `runs/`: baseline coverage per
