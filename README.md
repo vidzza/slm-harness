@@ -187,7 +187,8 @@ and model digest, so a stored baseline can be checked for comparability.
 
 1. Run on a server (the laptop runs were slow): Phi-4-mini with and without the harness,
    Mistral-7B with the harness — `scripts/models.sh phi4-mini mistral:7b-instruct-v0.2-q4_K_M`.
-2. Three sampled seeds per model (`scripts/variance.sh`), so each model's effect has an interval.
+2. Three sampled seeds per model (`run.py --temperature 0.7 --seed 1|2|3`), so each model's effect
+   has an interval.
 3. Leave-one-out ablation with repeated runs, on Qwen2.5-7B and a second model.
 4. L: refuse "drop" when an object is directly in front of the agent (66 of the 76 actions
    the environment refused to Qwen2.5-7B with the harness).
