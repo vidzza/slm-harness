@@ -5,19 +5,9 @@
 | Qwen2.5-7B | 36.3 → 67.9 | 25.0 → 50.0 | 31.7 → 0.8 | 17 / 2 | 0.0007 |
 | Llama-3.1-8B | 24.7 → 59.5 | 7.1 → 39.3 | 11.0 → 1.9 | 15 / 0 | 6e-05 |
 
-Reference: AgentBoard's published results on the same task ids (2023, no harness, served differently):
-
-| Model | Progress (%) | Success (%) |
-|---|---|---|
-| GPT-4 | 72.9 | 60.7 |
-| GPT-3.5-Turbo | 55.4 | 42.9 |
-| Claude 2 | 45.5 | 35.7 |
-| DeepSeek-67B | 26.8 | 17.9 |
-| Llama-2-70B | 22.9 | 14.3 |
-
 Qwen2.5-7B rows: `results/2026-09-30_babyai_qwen2.5-7b/runs/qwen_dev28_baseline` and
 `qwen_dev28_full_v3` (temperature 0). Llama-3.1-8B: `runs/` in this folder (harness at
-`c29a674` = v3, temperature 0, one run each; smoke check passed, 0 failed model calls,
+`c29a674` (current harness), temperature 0, one run each; smoke check passed, 0 failed model calls,
 0 valid actions rejected, 1 step left invalid after retries).
 
 How Llama-3.1-8B changes with the harness (share of steps): primitive moves (turn, move

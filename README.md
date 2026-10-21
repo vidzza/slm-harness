@@ -168,11 +168,9 @@ loop-note test).
 | Qwen2.5-7B | 36.3% → 67.9% | 25.0% → 50.0% |
 | Llama-3.1-8B | 24.7% → 59.5% | 7.1% → 39.3% |
 
-The harness was developed on Qwen2.5-7B and applied to Llama-3.1-8B unchanged. For
-reference, AgentBoard's published results on the same 28 tasks (no harness, 2023):
-GPT-4 72.9% progress, GPT-3.5-Turbo 55.4%, Llama-2-70B 22.9%. These come from a
-different setup and the larger models did not get the "pickup" correction, so they are
-reference points, not a controlled comparison. Phi-4-mini and Mistral-7B with the
+The harness was developed on Qwen2.5-7B and applied to Llama-3.1-8B unchanged. Each
+model is compared only with itself: the same tasks without and with the harness.
+Phi-4-mini and Mistral-7B with the
 harness: pending.
 
 **Dashboard.** `python scripts/dashboard.py` writes `dashboard/index.html` and
