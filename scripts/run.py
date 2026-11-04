@@ -18,6 +18,7 @@ import os
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,16 +53,30 @@ def provenance(model):
                                   timeout=20).stdout.strip()
         except Exception:
             return None
+    def api(path):
+        # The server answers even when the ollama CLI is not on PATH
+        # (e.g. a non-interactive shell on a machine where it lives in ~/.local).
+        try:
+            with urllib.request.urlopen(f"http://localhost:11434{path}", timeout=10) as r:
+                return json.loads(r.read())
+        except Exception:
+            return {}
+    version = ((sh("ollama", "--version") or "").split() or [None])[-1]
+    version = version or api("/api/version").get("version")
     digest = None
     for line in (sh("ollama", "list") or "").splitlines()[1:]:
         parts = line.split()
         if parts and parts[0] == model:
             digest = parts[1]
+    if digest is None:
+        for m in api("/api/tags").get("models", []):
+            if m.get("name") == model or m.get("name") == model + ":latest":
+                digest = (m.get("digest") or "")[:12] or None
     return {"harness_commit": sh("git", "rev-parse", "--short", "HEAD"),
             "harness_dirty": bool(sh("git", "status", "--porcelain", "--untracked-files=no")),
             "agentboard_commit": sh("git", "rev-parse", "--short", "HEAD",
                                     cwd=ROOT / "third_party" / "AgentBoard"),
-            "ollama_version": (sh("ollama", "--version") or "").split()[-1] or None,
+            "ollama_version": version,
             "model_digest": digest,
             "started": time.strftime("%Y-%m-%d %H:%M:%S")}
 
