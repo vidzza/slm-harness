@@ -1,0 +1,404 @@
+2026-11-04 03:28:32 [night] start (pid 414039)
+2026-11-04 03:28:32 [w1] start
+2026-11-04 03:28:33 [w1] start qwen2.5:7b baseline  -> final/all112/qwen2.5_7b/baseline_t0
+2026-11-04 03:28:33 [w2] start
+2026-11-04 03:28:33 [w2] start llama3.1:8b baseline --temperature 0.7 --seed 1 -> final/dev28/llama3.1_8b/baseline_s1
+2026-11-04 03:28:33 [w3] start
+2026-11-04 03:28:33 [w3] start llama3.1:8b baseline  -> final/all112/llama3.1_8b/baseline_t0
+2026-11-04 03:28:33 [night] P0 queued (10 jobs), 4 workers on :11436
+2026-11-04 03:28:33 [w4] start
+2026-11-04 03:28:33 [w4] start phi4-mini baseline --temperature 0.7 --seed 1 -> final/dev28/phi4-mini/baseline_s1
+2026-11-04 03:53:47 [w2] done  llama3.1:8b baseline --temperature 0.7 --seed 1 (exit 0, 25 min)
+2026-11-04 03:53:47 [w2] start phi4-mini baseline  -> final/all112/phi4-mini/baseline_t0
+2026-11-04 03:59:15 [w1] done  qwen2.5:7b baseline  (exit 0, 30 min)
+2026-11-04 03:59:15 [w1] start mistral:7b-instruct-v0.2-q4_K_M baseline --temperature 0.7 --seed 1 -> final/dev28/mistral_7b-instruct-v0.2-q4_K_M/baseline_s1
+2026-11-04 04:19:30 [w1] done  mistral:7b-instruct-v0.2-q4_K_M baseline --temperature 0.7 --seed 1 (exit 0, 20 min)
+2026-11-04 04:19:30 [w1] start mistral:7b-instruct-v0.2-q4_K_M baseline  -> final/all112/mistral_7b-instruct-v0.2-q4_K_M/baseline_t0
+2026-11-04 04:26:16 [w3] done  llama3.1:8b baseline  (exit 0, 57 min)
+2026-11-04 04:26:16 [w3] start llama3.1:8b baseline --temperature 0.7 --seed 2 -> final/dev28/llama3.1_8b/baseline_s2
+2026-11-04 04:31:20 [w4] done  phi4-mini baseline --temperature 0.7 --seed 1 (exit 0, 62 min)
+2026-11-04 04:31:20 [w4] start phi4-mini baseline --temperature 0.7 --seed 2 -> final/dev28/phi4-mini/baseline_s2
+2026-11-04 04:34:33 [night] DECISION: v5  (v5 - v3 progress +3.7 [-0.9, +9.6]; seeds v3=3 v5=3) -> /home/users/arodriguez326/thesis/slm-harness-final-v5
+2026-11-04 04:34:33 [night] P1 queued
+2026-11-04 04:34:33 [night] P2 queued: qwen3:8b qwen3.5:9b gemma3:4b gemma4:e4b granite3.3:8b olmo2:7b
+2026-11-04 04:34:33 [night] P3 queued
+2026-11-04 04:34:34 [night] P4 queued; queue length 90
+2026-11-04 04:34:52 [noquirk] start with slm-harness-final-v5
+2026-11-04 04:34:52 [noquirk] start qwen2.5:7b noquirk seed 1
+2026-11-04 04:41:43 [w3] done  llama3.1:8b baseline --temperature 0.7 --seed 2 (exit 0, 15 min)
+2026-11-04 04:41:43 [w3] smoke qwen2.5:7b (slm-harness-final-v5)
+2026-11-04 04:42:35 [noquirk] done  qwen2.5:7b noquirk seed 1 (exit 0)
+2026-11-04 04:42:35 [noquirk] start qwen2.5:7b noquirk seed 2
+2026-11-04 04:43:37 [w3] smoke qwen2.5:7b OK
+2026-11-04 04:43:37 [w3] smoke llama3.1:8b (slm-harness-final-v5)
+2026-11-04 04:46:47 [w3] smoke llama3.1:8b OK
+2026-11-04 04:46:47 [w3] smoke phi4-mini (slm-harness-final-v5)
+2026-11-04 04:49:28 [noquirk] done  qwen2.5:7b noquirk seed 2 (exit 0)
+2026-11-04 04:49:28 [noquirk] start qwen2.5:7b noquirk seed 3
+2026-11-04 04:56:24 [noquirk] done  qwen2.5:7b noquirk seed 3 (exit 0)
+2026-11-04 04:56:24 [noquirk] start llama3.1:8b noquirk seed 1
+2026-11-04 05:04:08 [w1] done  mistral:7b-instruct-v0.2-q4_K_M baseline  (exit 1, 44 min)
+2026-11-04 05:04:08 [w1] smoke mistral:7b-instruct-v0.2-q4_K_M (slm-harness-final-v5)
+2026-11-04 05:07:38 [manual] AgentBoard parser crash fixed (050b927); mistral all112 baseline re-queued
+2026-11-04 05:08:01 [w1] smoke mistral:7b-instruct-v0.2-q4_K_M OK
+2026-11-04 05:08:01 [w1] start mistral:7b-instruct-v0.2-q4_K_M baseline  -> final/all112/mistral_7b-instruct-v0.2-q4_K_M/baseline_t0
+2026-11-04 05:08:46 [noquirk] done  llama3.1:8b noquirk seed 1 (exit 0)
+2026-11-04 05:08:46 [noquirk] start llama3.1:8b noquirk seed 2
+2026-11-04 05:18:10 [noquirk] done  llama3.1:8b noquirk seed 2 (exit 0)
+2026-11-04 05:18:10 [noquirk] start llama3.1:8b noquirk seed 3
+2026-11-04 05:20:37 [manual] queue handed to worker.sh.v2 (one job per model at a time); v1 workers finish current job and exit
+2026-11-04 05:20:37 [w5] start (v2)
+2026-11-04 05:20:37 [w6] start (v2)
+2026-11-04 05:20:37 [w8] start (v2)
+2026-11-04 05:20:37 [w7] start (v2)
+2026-11-04 05:20:37 [w5] smoke qwen3:8b (slm-harness-final-v5)
+2026-11-04 05:20:37 [w8] smoke qwen3.5:9b (slm-harness-final-v5)
+2026-11-04 05:20:37 [w6] smoke gemma3:4b (slm-harness-final-v5)
+2026-11-04 05:20:37 [w7] smoke gemma4:e4b (slm-harness-final-v5)
+2026-11-04 05:21:39 [manual] v2 workers restarted on their own Ollama server :11437 (MAX_LOADED_MODELS=8)
+2026-11-04 05:21:39 [w8] start (v2)
+2026-11-04 05:21:39 [w6] start (v2)
+2026-11-04 05:21:39 [w5] start (v2)
+2026-11-04 05:21:39 [w7] start (v2)
+2026-11-04 05:21:39 [w8] smoke qwen3:8b (slm-harness-final-v5)
+2026-11-04 05:21:39 [w6] smoke qwen3.5:9b (slm-harness-final-v5)
+2026-11-04 05:21:39 [w5] smoke gemma3:4b (slm-harness-final-v5)
+2026-11-04 05:21:39 [w7] smoke gemma4:e4b (slm-harness-final-v5)
+2026-11-04 05:21:57 [w3] smoke phi4-mini OK
+2026-11-04 05:21:57 [w3] queue closed, exit
+2026-11-04 05:23:06 [w8] smoke qwen3:8b OK
+2026-11-04 05:23:06 [w8] smoke granite3.3:8b (slm-harness-final-v5)
+2026-11-04 05:27:41 [w5] smoke gemma3:4b OK
+2026-11-04 05:27:41 [w5] smoke olmo2:7b (slm-harness-final-v5)
+2026-11-04 05:27:59 [w6] smoke qwen3.5:9b OK
+2026-11-04 05:28:00 [w6] start qwen2.5:7b full  -> final/all112/qwen2.5_7b/full_t0
+2026-11-04 05:30:15 [noquirk] done  llama3.1:8b noquirk seed 3 (exit 0)
+2026-11-04 05:30:15 [noquirk] start phi4-mini noquirk seed 1
+2026-11-04 05:33:42 [w7] smoke gemma4:e4b FAILED
+2026-11-04 05:33:42 [w7] start llama3.1:8b baseline --temperature 0.7 --seed 3 -> final/dev28/llama3.1_8b/baseline_s3
+2026-11-04 05:36:27 [manual] granite/olmo2 had loaded partly on CPU (VRAM full): smokes killed, re-queued; gemma4 smoke re-queued (load OOM, not a model failure); v2 replaced by v3 (free-VRAM guard), 2 workers now, 2 more when v1 workers exit
+2026-11-04 05:36:27 [w9] start (v3)
+2026-11-04 05:36:27 [w10] start (v3)
+2026-11-04 05:36:27 [w9] smoke granite3.3:8b (slm-harness-final-v5)
+2026-11-04 05:36:28 [w10] smoke olmo2:7b (slm-harness-final-v5)
+2026-11-04 05:38:15 [manual] v3 replaced by v4 (busy = same server only); 2 workers now (13,14), 2 more when v1 workers exit
+2026-11-04 05:38:15 [w13] start (v4)
+2026-11-04 05:38:15 [w14] start (v4)
+2026-11-04 05:38:15 [w13] smoke granite3.3:8b (slm-harness-final-v5)
+2026-11-04 05:38:15 [w14] smoke olmo2:7b (slm-harness-final-v5)
+2026-11-04 05:46:49 [w13] smoke granite3.3:8b OK
+2026-11-04 05:46:49 [w13] smoke gemma4:e4b (slm-harness-final-v5)
+2026-11-04 05:49:59 [w13] smoke gemma4:e4b OK
+2026-11-04 05:49:59 [w13] start qwen2.5:7b full  -> final/all112/qwen2.5_7b/full_t0
+2026-11-04 05:57:47 [w14] smoke olmo2:7b OK
+2026-11-04 05:57:47 [w14] start llama3.1:8b baseline --temperature 0.7 --seed 3 -> final/dev28/llama3.1_8b/baseline_s3
+2026-11-04 06:08:56 [w14] done  llama3.1:8b baseline --temperature 0.7 --seed 3 (exit 0, 11 min)
+2026-11-04 06:08:56 [w14] start mistral:7b-instruct-v0.2-q4_K_M baseline --temperature 0.7 --seed 2 -> final/dev28/mistral_7b-instruct-v0.2-q4_K_M/baseline_s2
+2026-11-04 06:14:51 [w4] done  phi4-mini baseline --temperature 0.7 --seed 2 (exit 0, 103 min)
+2026-11-04 06:14:51 [w4] queue closed, exit
+2026-11-04 06:17:33 [w13] done  qwen2.5:7b full  (exit 0, 27 min)
+2026-11-04 06:17:33 [w13] start phi4-mini baseline --temperature 0.7 --seed 3 -> final/dev28/phi4-mini/baseline_s3
+2026-11-04 06:27:14 [w1] done  mistral:7b-instruct-v0.2-q4_K_M baseline  (exit 0, 79 min)
+2026-11-04 06:27:14 [w1] queue closed, exit
+2026-11-04 06:30:46 [manual] v1 workers 1 and 4 gone; started v4 workers 15 and 16 now (scale_up4 cancelled)
+2026-11-04 06:30:46 [w16] start (v4)
+2026-11-04 06:30:46 [w15] start (v4)
+2026-11-04 06:30:46 [w16] start qwen3:8b baseline  -> final/dev28/qwen3_8b/baseline_t0
+2026-11-04 06:30:46 [w15] start qwen3.5:9b baseline  -> final/dev28/qwen3.5_9b/baseline_t0
+2026-11-04 06:35:59 [w16] done  qwen3:8b baseline  (exit 0, 5 min)
+2026-11-04 06:35:59 [w16] start gemma3:4b baseline  -> final/dev28/gemma3_4b/baseline_t0
+2026-11-04 06:42:19 [w13] done  phi4-mini baseline --temperature 0.7 --seed 3 (exit 0, 24 min)
+2026-11-04 06:42:19 [w13] start gemma4:e4b baseline  -> final/dev28/gemma4_e4b/baseline_t0
+2026-11-04 06:43:18 [w15] done  qwen3.5:9b baseline  (exit 0, 12 min)
+2026-11-04 06:43:18 [w15] start granite3.3:8b baseline  -> final/dev28/granite3.3_8b/baseline_t0
+2026-11-04 06:45:07 [watchdog] start
+2026-11-04 06:45:07 [watchdog] CPU offload on :11437 for granite3.3:8b
+2026-11-04 06:45:07 [w15] done  granite3.3:8b baseline  (exit 143, 1 min)
+2026-11-04 06:45:07 [w15] start olmo2:7b baseline  -> final/dev28/olmo2_7b/baseline_t0
+2026-11-04 06:45:10 [watchdog] killed run granite3.3:8b baseline  (pid 530426), re-queued -> /home/users/arodriguez326/thesis/slm-harness/runs/babyai/final/dev28/granite3.3_8b/baseline_t0
+2026-11-04 06:45:10 [watchdog] unloaded granite3.3:8b from :11437
+2026-11-04 06:45:30 [watchdog] CPU offload on :11437 for olmo2:7b
+2026-11-04 06:45:31 [w15] done  olmo2:7b baseline  (exit 143, 0 min)
+2026-11-04 06:45:31 [w15] start granite3.3:8b baseline  -> final/dev28/granite3.3_8b/baseline_t0
+2026-11-04 06:45:34 [watchdog] killed run olmo2:7b baseline  (pid 548487), re-queued -> /home/users/arodriguez326/thesis/slm-harness/runs/babyai/final/dev28/olmo2_7b/baseline_t0
+2026-11-04 06:45:34 [watchdog] unloaded olmo2:7b from :11437
+2026-11-04 06:45:54 [watchdog] CPU offload on :11437 for granite3.3:8b
+2026-11-04 06:45:54 [w15] done  granite3.3:8b baseline  (exit 143, 0 min)
+2026-11-04 06:45:54 [w15] start olmo2:7b baseline  -> final/dev28/olmo2_7b/baseline_t0
+2026-11-04 06:45:57 [watchdog] killed run granite3.3:8b baseline  (pid 551605), re-queued -> /home/users/arodriguez326/thesis/slm-harness/runs/babyai/final/dev28/granite3.3_8b/baseline_t0
+2026-11-04 06:45:57 [watchdog] unloaded granite3.3:8b from :11437
+2026-11-04 06:45:59 [watchdog] start
+2026-11-04 06:46:00 [watchdog] CPU offload on :11437 for olmo2:7b
+2026-11-04 06:46:00 [w15] done  olmo2:7b baseline  (exit 143, 0 min)
+2026-11-04 06:46:00 [w15] start granite3.3:8b baseline  -> final/dev28/granite3.3_8b/baseline_t0
+2026-11-04 06:46:03 [watchdog] killed run olmo2:7b baseline  (pid 553434), re-queued -> /home/users/arodriguez326/thesis/slm-harness/runs/babyai/final/dev28/olmo2_7b/baseline_t0
+2026-11-04 06:46:03 [watchdog] unloaded olmo2:7b from :11437
+2026-11-04 06:46:03 [watchdog] idle: unloaded qwen3.5:9b from :11437
+2026-11-04 06:46:03 [watchdog] idle: unloaded phi4-mini:latest from :11437
+2026-11-04 06:46:23 [watchdog] CPU offload on :11437 for granite3.3:8b
+2026-11-04 06:46:24 [w15] done  granite3.3:8b baseline  (exit 143, 0 min)
+2026-11-04 06:46:24 [w15] start olmo2:7b baseline  -> final/dev28/olmo2_7b/baseline_t0
+2026-11-04 06:46:27 [watchdog] killed run granite3.3:8b baseline  (pid 553816), re-queued -> /home/users/arodriguez326/thesis/slm-harness/runs/babyai/final/dev28/granite3.3_8b/baseline_t0
+2026-11-04 06:46:27 [watchdog] unloaded granite3.3:8b from :11437
+2026-11-04 06:51:43 [w13] done  gemma4:e4b baseline  (exit 0, 9 min)
+2026-11-04 06:51:43 [w13] start granite3.3:8b baseline  -> final/dev28/granite3.3_8b/baseline_t0
+2026-11-04 06:51:54 [watchdog] idle: unloaded gemma4:e4b from :11437
+2026-11-04 06:53:53 [noquirk] done  phi4-mini noquirk seed 1 (exit 0)
+2026-11-04 06:53:53 [noquirk] start phi4-mini noquirk seed 2
+2026-11-04 06:54:25 [w16] done  gemma3:4b baseline  (exit 0, 18 min)
+2026-11-04 06:54:26 [w16] start llama3.1:8b full  -> final/all112/llama3.1_8b/full_t0
+2026-11-04 06:54:36 [watchdog] CPU offload on :11437 for llama3.1:8b
+2026-11-04 06:54:37 [w16] done  llama3.1:8b full  (exit 143, 0 min)
+2026-11-04 06:54:37 [w16] start phi4-mini full  -> final/all112/phi4-mini/full_t0
+2026-11-04 06:54:40 [watchdog] killed run llama3.1:8b full  (pid 561833), re-queued -> /home/users/arodriguez326/thesis/slm-harness/runs/babyai/final/all112/llama3.1_8b/full_t0
+2026-11-04 06:54:40 [watchdog] unloaded llama3.1:8b from :11437
+2026-11-04 06:54:40 [watchdog] idle: unloaded gemma3:4b from :11437
+2026-11-04 06:55:00 [watchdog] CPU offload on :11437 for phi4-mini:latest
+2026-11-04 06:55:00 [w16] done  phi4-mini full  (exit 143, 0 min)
+2026-11-04 06:55:01 [w16] start llama3.1:8b full  -> final/all112/llama3.1_8b/full_t0
+2026-11-04 06:55:03 [watchdog] killed run phi4-mini full  (pid 562628), re-queued -> /home/users/arodriguez326/thesis/slm-harness/runs/babyai/final/all112/phi4-mini/full_t0
+2026-11-04 06:55:03 [watchdog] unloaded phi4-mini:latest from :11437
+2026-11-04 06:56:48 [manual] :11437 restarted so it measures real free VRAM (it had only counted its own models since 05:21); its run processes were paused (SIGSTOP) and resumed, requests retry with the same prompt and seed
+2026-11-04 07:11:32 [w14] done  mistral:7b-instruct-v0.2-q4_K_M baseline --temperature 0.7 --seed 2 (exit 0, 62 min)
+2026-11-04 07:11:32 [w14] start phi4-mini full  -> final/all112/phi4-mini/full_t0
+2026-11-04 07:11:45 [watchdog] idle: unloaded mistral:7b-instruct-v0.2-q4_K_M from :11437
+2026-11-04 07:24:26 [w13] done  granite3.3:8b baseline  (exit 0, 32 min)
+2026-11-04 07:24:27 [w13] start mistral:7b-instruct-v0.2-q4_K_M baseline --temperature 0.7 --seed 3 -> final/dev28/mistral_7b-instruct-v0.2-q4_K_M/baseline_s3
+2026-11-04 07:24:40 [watchdog] idle: unloaded granite3.3:8b from :11437
+2026-11-04 07:29:30 [w16] done  llama3.1:8b full  (exit 0, 34 min)
+2026-11-04 07:29:30 [w16] start qwen2.5:7b minus_T --temperature 0.7 --seed 1 -> final/ablation/qwen2.5_7b/minus_T_s1
+2026-11-04 07:29:46 [watchdog] idle: unloaded llama3.1:8b from :11437
+2026-11-04 07:36:08 [w16] done  qwen2.5:7b minus_T --temperature 0.7 --seed 1 (exit 0, 6 min)
+2026-11-04 07:36:09 [w16] start qwen3:8b full  -> final/dev28/qwen3_8b/full_t0
+2026-11-04 07:36:14 [watchdog] idle: unloaded qwen2.5:7b from :11437
+2026-11-04 07:45:16 [w16] done  qwen3:8b full  (exit 0, 9 min)
+2026-11-04 07:45:16 [w16] start qwen3.5:9b full  -> final/dev28/qwen3.5_9b/full_t0
+2026-11-04 07:45:25 [watchdog] idle: unloaded qwen3:8b from :11437
+2026-11-04 07:53:31 [w2] done  phi4-mini baseline  (exit 1, 239 min)
+2026-11-04 07:53:31 [w2] queue closed, exit
+2026-11-04 07:53:34 [watchdog] idle: unloaded phi4-mini:latest from :11436
+2026-11-04 07:56:32 [w13] done  mistral:7b-instruct-v0.2-q4_K_M baseline --temperature 0.7 --seed 3 (exit 0, 32 min)
+2026-11-04 07:56:32 [w13] start gemma3:4b full  -> final/dev28/gemma3_4b/full_t0
+2026-11-04 07:56:38 [watchdog] idle: unloaded mistral:7b-instruct-v0.2-q4_K_M from :11437
+2026-11-04 08:00:53 [w16] done  qwen3.5:9b full  (exit 0, 15 min)
+2026-11-04 08:00:53 [w16] start gemma4:e4b full  -> final/dev28/gemma4_e4b/full_t0
+2026-11-04 08:01:02 [watchdog] idle: unloaded qwen3.5:9b from :11437
+2026-11-04 08:03:47 [w15] done  olmo2:7b baseline  (exit 0, 77 min)
+2026-11-04 08:03:47 [w15] start granite3.3:8b full  -> final/dev28/granite3.3_8b/full_t0
+2026-11-04 08:04:06 [watchdog] idle: unloaded olmo2:7b from :11437
+2026-11-04 08:11:26 [w16] done  gemma4:e4b full  (exit 0, 10 min)
+2026-11-04 08:11:26 [w16] start olmo2:7b full  -> final/dev28/olmo2_7b/full_t0
+2026-11-04 08:11:33 [watchdog] idle: unloaded gemma4:e4b from :11437
+2026-11-04 08:11:34 [w13] done  gemma3:4b full  (exit 0, 15 min)
+2026-11-04 08:11:34 [w13] start mistral:7b-instruct-v0.2-q4_K_M full  -> final/all112/mistral_7b-instruct-v0.2-q4_K_M/full_t0
+2026-11-04 08:11:54 [watchdog] idle: unloaded gemma3:4b from :11437
+2026-11-04 08:11:55 [noquirk] done  phi4-mini noquirk seed 2 (exit 0)
+2026-11-04 08:11:55 [noquirk] start phi4-mini noquirk seed 3
+2026-11-04 08:24:45 [w16] done  olmo2:7b full  (exit 0, 13 min)
+2026-11-04 08:24:45 [w16] start llama3.1:8b full --temperature 0.7 --seed 1 -> final/dev28/llama3.1_8b/full_s1
+2026-11-04 08:24:47 [watchdog] idle: unloaded olmo2:7b from :11437
+2026-11-04 08:42:06 [w16] done  llama3.1:8b full --temperature 0.7 --seed 1 (exit 0, 17 min)
+2026-11-04 08:42:06 [w16] start qwen2.5:7b minus_L --temperature 0.7 --seed 1 -> final/ablation/qwen2.5_7b/minus_L_s1
+2026-11-04 08:42:26 [watchdog] idle: unloaded llama3.1:8b from :11437
+2026-11-04 08:50:45 [w16] done  qwen2.5:7b minus_L --temperature 0.7 --seed 1 (exit 0, 8 min)
+2026-11-04 08:50:45 [w16] start qwen3:8b baseline --temperature 0.7 --seed 1 -> final/dev28/qwen3_8b/baseline_s1
+2026-11-04 08:50:55 [watchdog] idle: unloaded qwen2.5:7b from :11437
+2026-11-04 08:57:36 [w16] done  qwen3:8b baseline --temperature 0.7 --seed 1 (exit 0, 6 min)
+2026-11-04 08:57:36 [w16] start qwen3.5:9b baseline --temperature 0.7 --seed 1 -> final/dev28/qwen3.5_9b/baseline_s1
+2026-11-04 08:57:42 [watchdog] idle: unloaded qwen3:8b from :11437
+2026-11-04 09:04:05 [noquirk] done  phi4-mini noquirk seed 3 (exit 0)
+2026-11-04 09:04:05 [noquirk] start mistral:7b-instruct-v0.2-q4_K_M noquirk seed 1
+2026-11-04 09:04:08 [watchdog] idle: unloaded phi4-mini:latest from :11435
+2026-11-04 09:14:56 [w15] done  granite3.3:8b full  (exit 0, 71 min)
+2026-11-04 09:14:56 [w15] start gemma3:4b baseline --temperature 0.7 --seed 1 -> final/dev28/gemma3_4b/baseline_s1
+2026-11-04 09:15:00 [watchdog] idle: unloaded granite3.3:8b from :11437
+2026-11-04 09:26:02 [w16] done  qwen3.5:9b baseline --temperature 0.7 --seed 1 (exit 0, 28 min)
+2026-11-04 09:26:02 [w16] start gemma4:e4b baseline --temperature 0.7 --seed 1 -> final/dev28/gemma4_e4b/baseline_s1
+2026-11-04 09:26:12 [watchdog] idle: unloaded qwen3.5:9b from :11437
+2026-11-04 09:36:49 [w16] done  gemma4:e4b baseline --temperature 0.7 --seed 1 (exit 0, 10 min)
+2026-11-04 09:36:49 [w16] start granite3.3:8b baseline --temperature 0.7 --seed 1 -> final/dev28/granite3.3_8b/baseline_s1
+2026-11-04 09:37:04 [watchdog] idle: unloaded gemma4:e4b from :11437
+2026-11-04 09:41:11 [w15] done  gemma3:4b baseline --temperature 0.7 --seed 1 (exit 0, 26 min)
+2026-11-04 09:41:11 [w15] start olmo2:7b baseline --temperature 0.7 --seed 1 -> final/dev28/olmo2_7b/baseline_s1
+2026-11-04 09:41:28 [watchdog] idle: unloaded gemma3:4b from :11437
+2026-11-04 09:42:39 [noquirk] done  mistral:7b-instruct-v0.2-q4_K_M noquirk seed 1 (exit 0)
+2026-11-04 09:42:39 [noquirk] start mistral:7b-instruct-v0.2-q4_K_M noquirk seed 2
+2026-11-04 10:14:49 [noquirk] done  mistral:7b-instruct-v0.2-q4_K_M noquirk seed 2 (exit 0)
+2026-11-04 10:14:49 [noquirk] start mistral:7b-instruct-v0.2-q4_K_M noquirk seed 3
+2026-11-04 10:29:09 [w16] done  granite3.3:8b baseline --temperature 0.7 --seed 1 (exit 0, 52 min)
+2026-11-04 10:29:09 [w16] start llama3.1:8b full --temperature 0.7 --seed 2 -> final/dev28/llama3.1_8b/full_s2
+2026-11-04 10:29:18 [watchdog] idle: unloaded granite3.3:8b from :11437
+2026-11-04 10:41:40 [w15] done  olmo2:7b baseline --temperature 0.7 --seed 1 (exit 0, 60 min)
+2026-11-04 10:41:40 [w15] start qwen2.5:7b minus_C --temperature 0.7 --seed 1 -> final/ablation/qwen2.5_7b/minus_C_s1
+2026-11-04 10:41:51 [watchdog] idle: unloaded olmo2:7b from :11437
+2026-11-04 10:43:09 [w16] done  llama3.1:8b full --temperature 0.7 --seed 2 (exit 0, 14 min)
+2026-11-04 10:43:09 [w16] start qwen3:8b full --temperature 0.7 --seed 1 -> final/dev28/qwen3_8b/full_s1
+2026-11-04 10:43:13 [watchdog] idle: unloaded llama3.1:8b from :11437
+2026-11-04 10:46:28 [w14] done  phi4-mini full  (exit 0, 214 min)
+2026-11-04 10:46:28 [w14] start phi4-mini full --temperature 0.7 --seed 1 -> final/dev28/phi4-mini/full_s1
+2026-11-04 10:51:41 [w16] done  qwen3:8b full --temperature 0.7 --seed 1 (exit 0, 8 min)
+2026-11-04 10:51:41 [w16] start qwen3.5:9b full --temperature 0.7 --seed 1 -> final/dev28/qwen3.5_9b/full_s1
+2026-11-04 10:51:42 [watchdog] idle: unloaded qwen3:8b from :11437
+2026-11-04 10:52:55 [noquirk] done  mistral:7b-instruct-v0.2-q4_K_M noquirk seed 3 (exit 0)
+2026-11-04 10:52:55 [noquirk] NOQUIRK FINISHED
+2026-11-04 10:53:03 [watchdog] idle: unloaded mistral:7b-instruct-v0.2-q4_K_M from :11435
+2026-11-04 10:56:46 [w15] done  qwen2.5:7b minus_C --temperature 0.7 --seed 1 (exit 0, 15 min)
+2026-11-04 10:56:46 [w15] start gemma3:4b full --temperature 0.7 --seed 1 -> final/dev28/gemma3_4b/full_s1
+2026-11-04 10:56:47 [watchdog] idle: unloaded qwen2.5:7b from :11437
+2026-11-04 11:04:28 [w13] done  mistral:7b-instruct-v0.2-q4_K_M full  (exit 0, 172 min)
+2026-11-04 11:04:28 [w13] start mistral:7b-instruct-v0.2-q4_K_M full --temperature 0.7 --seed 1 -> final/dev28/mistral_7b-instruct-v0.2-q4_K_M/full_s1
+2026-11-04 11:08:08 [w16] done  qwen3.5:9b full --temperature 0.7 --seed 1 (exit 0, 16 min)
+2026-11-04 11:08:08 [w16] start gemma4:e4b full --temperature 0.7 --seed 1 -> final/dev28/gemma4_e4b/full_s1
+2026-11-04 11:08:17 [watchdog] idle: unloaded qwen3.5:9b from :11437
+2026-11-04 11:13:48 [w15] done  gemma3:4b full --temperature 0.7 --seed 1 (exit 0, 17 min)
+2026-11-04 11:13:48 [w15] start granite3.3:8b full --temperature 0.7 --seed 1 -> final/dev28/granite3.3_8b/full_s1
+2026-11-04 11:14:03 [watchdog] idle: unloaded gemma3:4b from :11437
+2026-11-04 11:18:09 [w16] done  gemma4:e4b full --temperature 0.7 --seed 1 (exit 0, 10 min)
+2026-11-04 11:18:09 [w16] start olmo2:7b full --temperature 0.7 --seed 1 -> final/dev28/olmo2_7b/full_s1
+2026-11-04 11:18:27 [watchdog] idle: unloaded gemma4:e4b from :11437
+2026-11-04 11:22:55 [w14] done  phi4-mini full --temperature 0.7 --seed 1 (exit 0, 36 min)
+2026-11-04 11:22:55 [w14] start phi4-mini full --temperature 0.7 --seed 2 -> final/dev28/phi4-mini/full_s2
+2026-11-04 11:29:50 [phi-rerun] start phi4-mini baseline all112 (slm-harness-final-v5)
+2026-11-04 11:31:44 [w13] done  mistral:7b-instruct-v0.2-q4_K_M full --temperature 0.7 --seed 1 (exit 0, 27 min)
+2026-11-04 11:31:44 [w13] start mistral:7b-instruct-v0.2-q4_K_M full --temperature 0.7 --seed 2 -> final/dev28/mistral_7b-instruct-v0.2-q4_K_M/full_s2
+2026-11-04 12:01:31 [w16] done  olmo2:7b full --temperature 0.7 --seed 1 (exit 0, 43 min)
+2026-11-04 12:01:31 [w16] start llama3.1:8b full --temperature 0.7 --seed 3 -> final/dev28/llama3.1_8b/full_s3
+2026-11-04 12:01:50 [watchdog] idle: unloaded olmo2:7b from :11437
+2026-11-04 12:05:57 [w14] done  phi4-mini full --temperature 0.7 --seed 2 (exit 0, 43 min)
+2026-11-04 12:05:57 [w14] start phi4-mini full --temperature 0.7 --seed 3 -> final/dev28/phi4-mini/full_s3
+2026-11-04 12:07:15 [w13] done  mistral:7b-instruct-v0.2-q4_K_M full --temperature 0.7 --seed 2 (exit 0, 35 min)
+2026-11-04 12:07:15 [w13] start qwen2.5:7b minus_S --temperature 0.7 --seed 1 -> final/ablation/qwen2.5_7b/minus_S_s1
+2026-11-04 12:07:16 [watchdog] idle: unloaded mistral:7b-instruct-v0.2-q4_K_M from :11437
+2026-11-04 12:08:56 [w15] done  granite3.3:8b full --temperature 0.7 --seed 1 (exit 0, 55 min)
+2026-11-04 12:08:56 [w15] start qwen3:8b baseline --temperature 0.7 --seed 2 -> final/dev28/qwen3_8b/baseline_s2
+2026-11-04 12:08:57 [watchdog] idle: unloaded granite3.3:8b from :11437
+2026-11-04 12:09:02 [w16] done  llama3.1:8b full --temperature 0.7 --seed 3 (exit 0, 7 min)
+2026-11-04 12:09:02 [w16] start qwen3.5:9b baseline --temperature 0.7 --seed 2 -> final/dev28/qwen3.5_9b/baseline_s2
+2026-11-04 12:09:18 [watchdog] idle: unloaded llama3.1:8b from :11437
+2026-11-04 12:15:00 [w15] done  qwen3:8b baseline --temperature 0.7 --seed 2 (exit 0, 6 min)
+2026-11-04 12:15:00 [w15] start gemma3:4b baseline --temperature 0.7 --seed 2 -> final/dev28/gemma3_4b/baseline_s2
+2026-11-04 12:15:04 [watchdog] idle: unloaded qwen3:8b from :11437
+2026-11-04 12:16:00 [w13] done  qwen2.5:7b minus_S --temperature 0.7 --seed 1 (exit 0, 8 min)
+2026-11-04 12:16:00 [w13] start gemma4:e4b baseline --temperature 0.7 --seed 2 -> final/dev28/gemma4_e4b/baseline_s2
+2026-11-04 12:16:05 [watchdog] idle: unloaded qwen2.5:7b from :11437
+2026-11-04 12:22:50 [w16] done  qwen3.5:9b baseline --temperature 0.7 --seed 2 (exit 0, 13 min)
+2026-11-04 12:22:50 [w16] start granite3.3:8b baseline --temperature 0.7 --seed 2 -> final/dev28/granite3.3_8b/baseline_s2
+2026-11-04 12:22:52 [watchdog] idle: unloaded qwen3.5:9b from :11437
+2026-11-04 12:24:53 [w13] done  gemma4:e4b baseline --temperature 0.7 --seed 2 (exit 0, 8 min)
+2026-11-04 12:24:53 [w13] start olmo2:7b baseline --temperature 0.7 --seed 2 -> final/dev28/olmo2_7b/baseline_s2
+2026-11-04 12:24:54 [watchdog] idle: unloaded gemma4:e4b from :11437
+2026-11-04 12:35:10 [w15] done  gemma3:4b baseline --temperature 0.7 --seed 2 (exit 0, 20 min)
+2026-11-04 12:35:10 [w15] start mistral:7b-instruct-v0.2-q4_K_M full --temperature 0.7 --seed 3 -> final/dev28/mistral_7b-instruct-v0.2-q4_K_M/full_s3
+2026-11-04 12:35:26 [watchdog] idle: unloaded gemma3:4b from :11437
+2026-11-04 12:56:22 [w14] done  phi4-mini full --temperature 0.7 --seed 3 (exit 0, 50 min)
+2026-11-04 12:56:22 [w14] start qwen2.5:7b minus_E --temperature 0.7 --seed 1 -> final/ablation/qwen2.5_7b/minus_E_s1
+2026-11-04 12:56:27 [watchdog] idle: unloaded phi4-mini:latest from :11437
+2026-11-04 12:58:28 [w16] done  granite3.3:8b baseline --temperature 0.7 --seed 2 (exit 0, 35 min)
+2026-11-04 12:58:28 [w16] start qwen3:8b full --temperature 0.7 --seed 2 -> final/dev28/qwen3_8b/full_s2
+2026-11-04 12:58:29 [watchdog] idle: unloaded granite3.3:8b from :11437
+2026-11-04 13:02:40 [wp1] start (v5, port 11435)
+2026-11-04 13:02:40 [wp2] start (v5, port 11436)
+2026-11-04 13:02:40 [wp1] start qwen3.5:9b full --temperature 0.7 --seed 2 -> final/dev28/qwen3.5_9b/full_s2
+2026-11-04 13:02:40 [wp2] start gemma3:4b full --temperature 0.7 --seed 2 -> final/dev28/gemma3_4b/full_s2
+2026-11-04 13:07:35 [w14] done  qwen2.5:7b minus_E --temperature 0.7 --seed 1 (exit 0, 11 min)
+2026-11-04 13:07:35 [w14] start gemma4:e4b full --temperature 0.7 --seed 2 -> final/dev28/gemma4_e4b/full_s2
+2026-11-04 13:07:40 [watchdog] idle: unloaded qwen2.5:7b from :11437
+2026-11-04 13:07:41 [w16] done  qwen3:8b full --temperature 0.7 --seed 2 (exit 0, 9 min)
+2026-11-04 13:07:42 [w16] start granite3.3:8b full --temperature 0.7 --seed 2 -> final/dev28/granite3.3_8b/full_s2
+2026-11-04 13:08:01 [watchdog] idle: unloaded qwen3:8b from :11437
+2026-11-04 13:14:12 [w13] done  olmo2:7b baseline --temperature 0.7 --seed 2 (exit 0, 49 min)
+2026-11-04 13:14:12 [w13] start olmo2:7b full --temperature 0.7 --seed 2 -> final/dev28/olmo2_7b/full_s2
+2026-11-04 13:16:46 [w15] done  mistral:7b-instruct-v0.2-q4_K_M full --temperature 0.7 --seed 3 (exit 0, 41 min)
+2026-11-04 13:16:46 [w15] start qwen2.5:7b minus_T --temperature 0.7 --seed 2 -> final/ablation/qwen2.5_7b/minus_T_s2
+2026-11-04 13:16:52 [watchdog] idle: unloaded mistral:7b-instruct-v0.2-q4_K_M from :11437
+2026-11-04 13:19:41 [w14] done  gemma4:e4b full --temperature 0.7 --seed 2 (exit 0, 12 min)
+2026-11-04 13:19:41 [w14] start qwen3:8b baseline --temperature 0.7 --seed 3 -> final/dev28/qwen3_8b/baseline_s3
+2026-11-04 13:19:57 [watchdog] idle: unloaded gemma4:e4b from :11437
+2026-11-04 13:22:27 [w15] done  qwen2.5:7b minus_T --temperature 0.7 --seed 2 (exit 0, 5 min)
+2026-11-04 13:22:28 [w15] start qwen3.5:9b baseline --temperature 0.7 --seed 3 -> final/dev28/qwen3.5_9b/baseline_s3
+2026-11-04 13:22:40 [watchdog] CPU offload on :11437 for qwen3.5:9b
+2026-11-04 13:22:40 [w15] done  qwen3.5:9b baseline --temperature 0.7 --seed 3 (exit 143, 0 min)
+2026-11-04 13:22:43 [watchdog] killed run qwen3.5:9b baseline --temperature 0.7 --seed 3 (pid 842093), re-queued -> /home/users/arodriguez326/thesis/slm-harness/runs/babyai/final/dev28/qwen3.5_9b/baseline_s3
+2026-11-04 13:22:43 [watchdog] unloaded qwen3.5:9b from :11437
+2026-11-04 13:22:44 [watchdog] idle: unloaded qwen2.5:7b from :11437
+2026-11-04 13:23:40 [w15] start qwen3.5:9b baseline --temperature 0.7 --seed 3 -> final/dev28/qwen3.5_9b/baseline_s3
+2026-11-04 13:24:30 [w14] done  qwen3:8b baseline --temperature 0.7 --seed 3 (exit 0, 4 min)
+2026-11-04 13:24:46 [watchdog] idle: unloaded qwen3:8b from :11437
+2026-11-04 13:25:30 [w14] start qwen2.5:7b minus_L --temperature 0.7 --seed 2 -> final/ablation/qwen2.5_7b/minus_L_s2
+2026-11-04 13:27:40 [wp2] done  gemma3:4b full --temperature 0.7 --seed 2 (exit 0, 25 min)
+2026-11-04 13:27:40 [wp2] start granite3.3:8b baseline --temperature 0.7 --seed 3 -> final/dev28/granite3.3_8b/baseline_s3
+2026-11-04 13:27:50 [watchdog] CPU offload on :11436 for granite3.3:8b
+2026-11-04 13:27:50 [wp2] done  granite3.3:8b baseline --temperature 0.7 --seed 3 (exit 143, 0 min)
+2026-11-04 13:27:53 [watchdog] killed run granite3.3:8b baseline --temperature 0.7 --seed 3 (pid 847120), re-queued -> /home/users/arodriguez326/thesis/slm-harness/runs/babyai/final/dev28/granite3.3_8b/baseline_s3
+2026-11-04 13:27:53 [watchdog] unloaded granite3.3:8b from :11436
+2026-11-04 13:27:53 [watchdog] idle: unloaded gemma3:4b from :11436
+2026-11-04 13:28:50 [wp2] start granite3.3:8b baseline --temperature 0.7 --seed 3 -> final/dev28/granite3.3_8b/baseline_s3
+2026-11-04 13:31:32 [w14] done  qwen2.5:7b minus_L --temperature 0.7 --seed 2 (exit 0, 6 min)
+2026-11-04 13:31:38 [watchdog] idle: unloaded qwen2.5:7b from :11437
+2026-11-04 13:32:32 [w14] start gemma3:4b full --temperature 0.7 --seed 3 -> final/dev28/gemma3_4b/full_s3
+2026-11-04 13:32:44 [w13] done  olmo2:7b full --temperature 0.7 --seed 2 (exit 0, 18 min)
+2026-11-04 13:33:00 [watchdog] idle: unloaded olmo2:7b from :11437
+2026-11-04 13:33:44 [w13] start olmo2:7b full --temperature 0.7 --seed 3 -> final/dev28/olmo2_7b/full_s3
+2026-11-04 13:38:36 [w15] done  qwen3.5:9b baseline --temperature 0.7 --seed 3 (exit 0, 14 min)
+2026-11-04 13:38:36 [w15] start qwen3.5:9b full --temperature 0.7 --seed 3 -> final/dev28/qwen3.5_9b/full_s3
+2026-11-04 13:42:10 [w13] done  olmo2:7b full --temperature 0.7 --seed 3 (exit 0, 8 min)
+2026-11-04 13:42:10 [wp1] done  qwen3.5:9b full --temperature 0.7 --seed 2 (exit 0, 39 min)
+2026-11-04 13:42:12 [watchdog] idle: unloaded qwen3.5:9b from :11435
+2026-11-04 13:42:12 [watchdog] idle: unloaded olmo2:7b from :11437
+2026-11-04 13:43:10 [w13] start qwen2.5:7b minus_S --temperature 0.7 --seed 2 -> final/ablation/qwen2.5_7b/minus_S_s2
+2026-11-04 13:43:10 [wp1] start qwen2.5:7b minus_E --temperature 0.7 --seed 2 -> final/ablation/qwen2.5_7b/minus_E_s2
+2026-11-04 13:47:13 [w14] done  gemma3:4b full --temperature 0.7 --seed 3 (exit 0, 14 min)
+2026-11-04 13:47:13 [w14] start gemma3:4b baseline --temperature 0.7 --seed 3 -> final/dev28/gemma3_4b/baseline_s3
+2026-11-04 13:48:25 [w13] done  qwen2.5:7b minus_S --temperature 0.7 --seed 2 (exit 0, 5 min)
+2026-11-04 13:48:25 [w13] start qwen2.5:7b minus_T --temperature 0.7 --seed 3 -> final/ablation/qwen2.5_7b/minus_T_s3
+2026-11-04 13:51:25 [w15] done  qwen3.5:9b full --temperature 0.7 --seed 3 (exit 0, 12 min)
+2026-11-04 13:51:25 [w15] start gemma4:e4b baseline --temperature 0.7 --seed 3 -> final/dev28/gemma4_e4b/baseline_s3
+2026-11-04 13:51:45 [watchdog] idle: unloaded qwen3.5:9b from :11437
+2026-11-04 13:52:55 [w13] done  qwen2.5:7b minus_T --temperature 0.7 --seed 3 (exit 0, 4 min)
+2026-11-04 13:52:55 [w13] start qwen2.5:7b minus_L --temperature 0.7 --seed 3 -> final/ablation/qwen2.5_7b/minus_L_s3
+2026-11-04 13:56:32 [w13] done  qwen2.5:7b minus_L --temperature 0.7 --seed 3 (exit 0, 3 min)
+2026-11-04 13:56:32 [w13] start qwen2.5:7b minus_C --temperature 0.7 --seed 3 -> final/ablation/qwen2.5_7b/minus_C_s3
+2026-11-04 13:59:49 [wp1] done  qwen2.5:7b minus_E --temperature 0.7 --seed 2 (exit 0, 16 min)
+2026-11-04 13:59:49 [wp1] start qwen2.5:7b minus_S --temperature 0.7 --seed 3 -> final/ablation/qwen2.5_7b/minus_S_s3
+2026-11-04 14:02:23 [w13] done  qwen2.5:7b minus_C --temperature 0.7 --seed 3 (exit 0, 5 min)
+2026-11-04 14:02:23 [w13] start qwen2.5:7b minus_E --temperature 0.7 --seed 3 -> final/ablation/qwen2.5_7b/minus_E_s3
+2026-11-04 14:03:34 [w14] done  gemma3:4b baseline --temperature 0.7 --seed 3 (exit 0, 16 min)
+2026-11-04 14:03:34 [w14] start olmo2:7b baseline --temperature 0.7 --seed 3 -> final/dev28/olmo2_7b/baseline_s3
+2026-11-04 14:03:42 [watchdog] CPU offload on :11437 for olmo2:7b
+2026-11-04 14:03:42 [w14] done  olmo2:7b baseline --temperature 0.7 --seed 3 (exit 143, 0 min)
+2026-11-04 14:03:45 [watchdog] killed run olmo2:7b baseline --temperature 0.7 --seed 3 (pid 1384652), re-queued -> /home/users/arodriguez326/thesis/slm-harness/runs/babyai/final/dev28/olmo2_7b/baseline_s3
+2026-11-04 14:03:45 [watchdog] unloaded olmo2:7b from :11437
+2026-11-04 14:03:45 [watchdog] idle: unloaded gemma3:4b from :11437
+2026-11-04 14:04:05 [w15] done  gemma4:e4b baseline --temperature 0.7 --seed 3 (exit 0, 12 min)
+2026-11-04 14:04:05 [w15] start olmo2:7b baseline --temperature 0.7 --seed 3 -> final/dev28/olmo2_7b/baseline_s3
+2026-11-04 14:04:06 [watchdog] idle: unloaded gemma4:e4b from :11437
+2026-11-04 14:04:42 [w14] start gemma4:e4b full --temperature 0.7 --seed 3 -> final/dev28/gemma4_e4b/full_s3
+2026-11-04 14:08:25 [w13] done  qwen2.5:7b minus_E --temperature 0.7 --seed 3 (exit 0, 6 min)
+2026-11-04 14:08:25 [w13] start qwen2.5:7b minus_C --temperature 0.7 --seed 2 -> final/ablation/qwen2.5_7b/minus_C_s2
+2026-11-04 14:13:57 [w14] done  gemma4:e4b full --temperature 0.7 --seed 3 (exit 0, 9 min)
+2026-11-04 14:13:57 [w14] start qwen3:8b full --temperature 0.7 --seed 3 -> final/dev28/qwen3_8b/full_s3
+2026-11-04 14:13:59 [watchdog] idle: unloaded gemma4:e4b from :11437
+2026-11-04 14:14:07 [wp1] done  qwen2.5:7b minus_S --temperature 0.7 --seed 3 (exit 0, 14 min)
+2026-11-04 14:14:19 [watchdog] idle: unloaded qwen2.5:7b from :11435
+2026-11-04 14:15:07 [wp1] start granite3.3:8b full --temperature 0.7 --seed 3 -> final/dev28/granite3.3_8b/full_s3
+2026-11-04 14:19:22 [w13] done  qwen2.5:7b minus_C --temperature 0.7 --seed 2 (exit 0, 10 min)
+2026-11-04 14:19:22 [w13] queue closed, exit
+2026-11-04 14:19:26 [watchdog] idle: unloaded qwen2.5:7b from :11437
+2026-11-04 14:22:12 [w14] done  qwen3:8b full --temperature 0.7 --seed 3 (exit 0, 8 min)
+2026-11-04 14:22:12 [w14] queue closed, exit
+2026-11-04 14:22:30 [watchdog] idle: unloaded qwen3:8b from :11437
+2026-11-04 14:29:51 [w15] done  olmo2:7b baseline --temperature 0.7 --seed 3 (exit 0, 25 min)
+2026-11-04 14:29:52 [w15] queue closed, exit
+2026-11-04 14:29:58 [watchdog] idle: unloaded olmo2:7b from :11437
+2026-11-04 14:41:42 [wp2] done  granite3.3:8b baseline --temperature 0.7 --seed 3 (exit 0, 72 min)
+2026-11-04 14:41:42 [wp2] queue closed, exit
+2026-11-04 14:41:48 [watchdog] idle: unloaded granite3.3:8b from :11436
+2026-11-04 15:05:26 [phi-rerun] done  phi4-mini baseline all112 (exit 0)
+2026-11-04 15:05:27 [watchdog] idle: unloaded phi4-mini:latest from :11435
+2026-11-04 15:09:36 [w16] done  granite3.3:8b full --temperature 0.7 --seed 2 (exit 0, 121 min)
+2026-11-04 15:09:36 [w16] queue closed, exit
+2026-11-04 15:09:50 [watchdog] idle: unloaded granite3.3:8b from :11437
+2026-11-04 15:09:50 [watchdog] no workers left, exit
+2026-11-04 15:09:56 [night] NIGHT FINISHED
+2026-11-04 15:25:12 [wp1] done  granite3.3:8b full --temperature 0.7 --seed 3 (exit 0, 70 min)
+2026-11-04 15:25:12 [wp1] queue closed, exit

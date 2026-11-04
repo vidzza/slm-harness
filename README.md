@@ -132,6 +132,33 @@ results/           curated outputs (pilot_tau2/ = discontinued τ²-bench pilot)
 
 ## Results
 
+**2026-11-04 — final evaluation, frozen harness, 10 models** (all on one server,
+2× RTX 3090, Ollama 0.32.5; harness `final-v5`, commit 050b927; raw runs, reports and
+figures in [`results/2026-11-04_grogu/`](results/2026-11-04_grogu/)). The harness was
+developed on Qwen2.5-7B only and frozen before any other model was run.
+
+All 112 BabyAI tasks, temperature 0, one run per configuration:
+
+| Model | Progress, base → harness | Success, base → harness | Tasks up / down |
+|---|---|---|---|
+| Qwen2.5-7B (development) | 38.4% → 70.7% | 25.0% → 59.8% | 62 / 6 |
+| Llama-3.1-8B | 27.1% → 58.6% | 11.6% → 42.9% | 56 / 6 |
+| Phi-4-mini | 30.4% → 48.7% | 13.4% → 35.7% | 40 / 2 |
+| Mistral-7B v0.2 | 8.1% → 62.7% | 4.5% → 46.4% | 85 / 1 |
+
+28-task subset, temperature 0.7, seeds 1–3: the harness raised progress for all ten models
+(Qwen2.5-7B, Llama-3.1-8B, Phi-4-mini, Mistral-7B, Qwen3-8B, Qwen3.5-9B, Gemma3-4B,
+Gemma4-E4B, Granite3.3-8B, OLMo2-7B) by +10.2 to +48.6 points, every 95% interval above
+zero; smaller gains for models that start stronger. Without the "pick up"/"pickup"
+correction the harness still helps Qwen2.5-7B, Llama-3.1-8B and Mistral-7B significantly,
+not Phi-4-mini. Ablation with seeds (Qwen2.5-7B): removing T costs 21.1 points, removing S
+15.1; L, C and E make no measurable difference. No valid action was rejected in any of the
+70 harness runs. Every run passed `scripts/final_check.py`. How the runs were produced:
+[`scripts/grogu/`](scripts/grogu/).
+
+The results below are earlier development runs on a laptop with earlier harness versions;
+they are kept as history and as a replication on other hardware.
+
 **2026-09-30 — Qwen2.5-7B on all 112 BabyAI tasks** (one run, temperature 0, harness before the
 two corrections described below; full data and
 reports in [`results/2026-09-30_babyai_qwen2.5-7b/`](results/2026-09-30_babyai_qwen2.5-7b/)):
@@ -170,8 +197,7 @@ loop-note test).
 
 The harness was developed on Qwen2.5-7B and applied to Llama-3.1-8B unchanged. Each
 model is compared only with itself: the same tasks without and with the harness.
-Phi-4-mini and Mistral-7B with the
-harness: pending.
+Phi-4-mini and Mistral-7B: see the final evaluation above.
 
 **Dashboard.** `python scripts/dashboard.py` writes `dashboard/index.html` and
 `dashboard/figures/*.png` from every run under `runs/`: baseline coverage per
