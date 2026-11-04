@@ -84,8 +84,29 @@ class OllamaLLM:
                                            "options": self._options()})
         return out["response"]
 
-    def _chat(self, messages):
-        body = json.dumps({
+    def thinking(self):
+        """Whether the model declares a 'thinking' capability (Qwen3, Gemma4, ...).
+
+        AgentBoard allows 100 new tokens per step, which a reasoning trace would use
+        up before the action, so for these models thinking is switched off. Models
+        without the capability get exactly the request they got before.
+        """
+        if not hasattr(self, "_thinking"):
+            try:
+                show = self._post_raw("/api/show", {"model": self.model})
+                self._thinking = "thinking" in (show.get("capabilities") or [])
+            except Exception:
+                self._thinking = False
+        return self._thinking
+
+    def _post_raw(self, path, payload):
+        req = urllib.request.Request(f"{self.host}{path}", data=json.dumps(payload).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read())
+
+    def chat_body(self, messages):
+        body = {
             "model": self.model,
             "messages": messages,
             "stream": False,
@@ -96,7 +117,13 @@ class OllamaLLM:
                 "stop": self.stop,
                 "seed": self.seed,
             },
-        }).encode()
+        }
+        if self.thinking():
+            body["think"] = False
+        return body
+
+    def _chat(self, messages):
+        body = json.dumps(self.chat_body(messages)).encode()
         req = urllib.request.Request(f"{self.host}/api/chat", data=body,
                                      headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=self.timeout) as r:
