@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Night queue worker, version 2 (queue2.txt). Same job format and gates as worker.sh,
+# plus: at most one job per model at a time. Ollama answers one request per model at a
+# time (OLLAMA_NUM_PARALLEL=1), so two workers on the same model only wait for each
+# other. A worker takes the first pending job whose model is not busy; a model is busy
+# if another v2 worker marked it (busy/<model>, holding its pid) or any run.py/smoke.py
+# process for it is alive (the v1 workers and the no-quirk runner).
+set -u
+ID="$1"
+N="$HOME/thesis/night"
+Q="$N/queue2.txt"
+export PATH="$HOME/.local/bin:$PATH"
+export OLLAMA_HOST=127.0.0.1:11437   # own server, up to 8 models loaded
+PY="$HOME/thesis/slm-harness/.venv/bin/python"
+mkdir -p "$N/busy"
+log() { echo "$(date '+%F %T') [w$ID] $*" >> "$N/night.log"; }
+
+busy() {
+  local f="$N/busy/${1//:/_}"
+  if [ -f "$f" ] && kill -0 "$(cat "$f" 2>/dev/null)" 2>/dev/null; then return 0; fi
+  pgrep -f -- "--model $1 --" > /dev/null
+}
+
+claim() {
+  exec 9>"$N/queue.lock"; flock 9
+  local i=0 line m chosen=""
+  while IFS= read -r line; do
+    i=$((i + 1))
+    [ -z "$line" ] && continue
+    m=$(echo "$line" | cut -d'|' -f3)
+    if ! busy "$m"; then
+      chosen="$line"; sed -i "${i}d" "$Q"; echo $$ > "$N/busy/${m//:/_}"; break
+    fi
+  done < "$Q"
+  flock -u 9; exec 9>&-
+  echo "$chosen"
+}
+
+requeue() {
+  exec 9>"$N/queue.lock"; flock 9; echo "$1" >> "$Q"; flock -u 9; exec 9>&-
+}
+
+log "start (v2)"
+while true; do
+  job=$(claim)
+  if [ -z "$job" ]; then
+    if [ ! -s "$Q" ] && [ -f "$N/CLOSED" ]; then log "queue closed, exit"; exit 0; fi
+    sleep 30; continue
+  fi
+  IFS='|' read -r kind code model config ids targs out <<< "$job"
+  [ "$code" = FINAL ] && code=$(readlink -f "$HOME/thesis/slm-harness-final")
+  tag="${model//:/_}"
+  if [ "$kind" = smoke ]; then
+    log "smoke $model ($(basename "$code"))"
+    if (cd "$code" && PYTHONPATH="$code" $PY scripts/smoke.py --model "$model" \
+          --configs baseline full > "$N/smoke/$tag.log" 2>&1); then
+      touch "$N/smoke/$tag.ok"; log "smoke $model OK"
+    else
+      touch "$N/smoke/$tag.failed"; log "smoke $model FAILED"
+    fi
+    rm -f "$N/busy/$tag"; continue
+  fi
+  if [ -f "$N/smoke/$tag.required" ] || { [ -f "$N/smoke/$tag.required_full" ] && [ "$config" != baseline ]; }; then
+    if [ -f "$N/smoke/$tag.failed" ]; then
+      log "skip $model $config -> $out (smoke failed)"; rm -f "$N/busy/$tag"; continue
+    fi
+    if [ ! -f "$N/smoke/$tag.ok" ]; then
+      rm -f "$N/busy/$tag"; requeue "$job"; sleep 15; continue
+    fi
+  fi
+  if [ -f "$out/summary.json" ]; then log "skip $out (exists)"; rm -f "$N/busy/$tag"; continue; fi
+  mkdir -p "$(dirname "$out")"
+  log "start $model $config $targs -> ${out#$HOME/thesis/slm-harness/runs/babyai/}"
+  t0=$(date +%s)
+  (cd "$code" && PYTHONPATH="$code" $PY scripts/run.py --env babyai --model "$model" \
+      --config "$config" --ids "$ids" $targs --out "$out" > "$out.log" 2>&1)
+  rc=$?
+  log "done  $model $config $targs (exit $rc, $(( ($(date +%s) - t0) / 60 )) min)"
+  rm -f "$N/busy/$tag"
+done
