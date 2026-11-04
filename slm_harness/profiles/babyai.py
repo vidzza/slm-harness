@@ -30,6 +30,12 @@ _ACTION_RES = [re.compile(p + r"$") for p in ACTION_PATTERNS]
 
 OBJ_RE = re.compile(OBJ)
 CARRYING_RE = re.compile(rf"You are carrying (?:a |an |the )?({COLORS} {KINDS})")
+# What occupies the cell directly in front of the agent, as the observation states it.
+# The environment refuses "drop" when that cell holds a wall, box, ball or key (a door
+# does not block it): agentboard/environment/babyai_env.py, "drop an object".
+OBJECT_IN_FRONT_RE = re.compile(
+    rf"There is a ({COLORS} (?:ball|box|key)) \d+ right in front of you 1 steps away")
+WALL_IN_FRONT = "You are facing a wall 1 steps away"
 
 # Benchmark quirk: the task instruction tells the model to write
 # "pick up <obj> <id>", but the environment only accepts "pickup <obj> <id>"
@@ -94,8 +100,16 @@ def precondition_violation(action, observation):
     if (a.startswith("pick up") or a.startswith("pickup")) and held:
         return (f"you are already carrying the {held}. Drop it first "
                 "(action: drop) before picking up something else.")
-    if a.startswith("drop") and "You are not carrying anything" in observation:
-        return "you are not carrying anything, so there is nothing to drop."
+    if a.startswith("drop"):
+        if "You are not carrying anything" in observation:
+            return "you are not carrying anything, so there is nothing to drop."
+        m = OBJECT_IN_FRONT_RE.search(observation)
+        if m:
+            return (f"the {m.group(1)} is right in front of you, so there is no free cell to drop "
+                    "into. Turn first so that the cell in front of you is empty, then drop.")
+        if WALL_IN_FRONT in observation:
+            return ("you are facing a wall, so there is no free cell to drop into. Turn first so "
+                    "that the cell in front of you is empty, then drop.")
     return None
 
 

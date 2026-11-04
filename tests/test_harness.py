@@ -122,6 +122,38 @@ def test_L_blocks_pick_up_while_carrying(classes):
     assert "already carrying" in llm.prompts[1]
 
 
+OBS_BALL_IN_FRONT = ("In front of you in this room, you can see several objects: There is a "
+                     "yellow ball 1 right in front of you 1 steps away.  The room has walls "
+                     "around you. You are facing a wall 4 steps away. You are carrying a blue key.")
+
+
+def test_L_blocks_drop_with_an_object_in_front(classes):
+    h, llm = make(classes, "full", ["drop", "turn left"], obs=OBS_BALL_IN_FRONT)
+    assert h.run()[1] == "turn left"
+    assert "yellow ball is right in front of you" in llm.prompts[1]
+
+
+def test_L_blocks_drop_facing_a_wall(classes):
+    h, llm = make(classes, "full", ["drop blue key 1", "turn right"], obs=OBS_WALL)
+    assert h.run()[1] == "turn right"
+    assert "facing a wall" in llm.prompts[1]
+
+
+def test_L_allows_drop_when_the_object_is_further_or_a_door(classes):
+    further = OBS_BALL_IN_FRONT.replace("in front of you 1 steps", "in front of you 2 steps")
+    door = OBS_BALL_IN_FRONT.replace("yellow ball 1", "yellow closed door 1")
+    for obs in (further, door):
+        h, llm = make(classes, "full", ["drop"], obs=obs)
+        assert h.run()[1] == "drop"
+        assert len(llm.prompts) == 1
+
+
+def test_minus_L_allows_drop_in_front(classes):
+    h, llm = make(classes, "minus_L", ["drop"], obs=OBS_BALL_IN_FRONT)
+    assert h.run()[1] == "drop"
+    assert len(llm.prompts) == 1
+
+
 def test_minus_L_allows_it(classes):
     obs = OBS_BALL.replace("You are not carrying anything.", "You are carrying a blue key.")
     h, llm = make(classes, "minus_L", ["pick up red ball 1"], obs=obs)
