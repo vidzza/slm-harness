@@ -108,9 +108,55 @@ def watch_env(task):
     return valid_actions
 
 
+def parse_action_fixed(self, action):
+    """AgentBoard's VanillaAgent.action_parser_for_special_llms with one crash fixed.
+
+    In the original, the loop variable `action_temp` (the list of lines) is
+    reassigned to a string when a line such as "Action:" has nothing after the
+    colon; on the next line containing "next action:" the call
+    `action_temp.index(act)` then raises ValueError and stops the whole
+    evaluation (seen once, with Mistral-7B, on 2026-11-04). Here the candidate
+    gets its own name; every output that did not crash is parsed exactly as
+    before (tests/test_parser.py checks this on recorded model outputs).
+    """
+    origin_action = action
+    if 'action' in action.lower():
+        lines = action.split('\n')
+        for act in lines:
+            if "next action" in act and ':' in act:
+                idx = lines.index(act)
+                while idx + 1 < len(lines):
+                    if lines[idx + 1]:
+                        action = lines[idx + 1]
+                        break
+                    idx += 1
+            if act.split(':')[0].lower().endswith('with action input'):
+                action = act
+                break
+            if 'action' in act.lower() and ':' in act:
+                cand = ':'.join(act.split(':')[1:])
+                if cand != "":
+                    action = cand
+                    break
+            if 'action' in act.lower() and 'is to' in act:
+                cand = act.split('is to')[1]
+                if cand != "":
+                    action = cand
+                    break
+    if action.strip() == "":
+        action = origin_action.split('\n')[0]
+    action = action.strip()
+    action = action.strip("'/")
+    action = action.split('\n')[0]
+    return action
+
+
 def vanilla_agent_class():
     setup()
     from agents.vanilla_agent import VanillaAgent
+    if VanillaAgent.action_parser_for_special_llms is not parse_action_fixed:
+        VanillaAgent._original_action_parser = VanillaAgent.action_parser_for_special_llms
+        VanillaAgent.action_parser_for_special_llms = parse_action_fixed
     return VanillaAgent
 
 
