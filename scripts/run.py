@@ -29,6 +29,8 @@ from slm_harness.llm import OllamaLLM
 from slm_harness.profiles import babyai
 
 PROFILES = {"babyai": babyai}
+# Ollama server to use; OLLAMA_HOST=127.0.0.1:11435 runs a batch against a second server.
+OLLAMA = "http://" + os.environ.get("OLLAMA_HOST", "127.0.0.1:11434").removeprefix("http://")
 
 
 def parse_ids(spec, n_total):
@@ -57,7 +59,7 @@ def provenance(model):
         # The server answers even when the ollama CLI is not on PATH
         # (e.g. a non-interactive shell on a machine where it lives in ~/.local).
         try:
-            with urllib.request.urlopen(f"http://localhost:11434{path}", timeout=10) as r:
+            with urllib.request.urlopen(f"{OLLAMA}{path}", timeout=10) as r:
                 return json.loads(r.read())
         except Exception:
             return {}
@@ -101,7 +103,7 @@ def run_one(env, model, config, ids=None, out=None, ctx=8192, prompt_format="cha
     if temperature is not None:
         llm_args["temperature"] = temperature
     llm = OllamaLLM(model=model, context_length=ctx, prompt_format=prompt_format,
-                    templates=prompt_templates, seed=seed, **llm_args)
+                    templates=prompt_templates, seed=seed, host=OLLAMA, **llm_args)
     Agent = __import__("slm_harness.agent", fromlist=["x"]).make_harness_agent_class(
         ab.vanilla_agent_class())
     agent = Agent(llm, cfg, PROFILES[env], trace_path=str(out / "trace.jsonl"),
