@@ -57,7 +57,7 @@ A test checks that prompts and actions are identical.
 | | What it does | Failure it targets |
 |---|---|---|
 | **T** tools | Checks each proposed action before it is sent: it must match the environment's action grammar, and any object it names must appear in the latest observation. A rejected action is returned to the model with the reason and the model is asked again (≤ 2 retries); rejections do not consume benchmark steps. Valid actions are sent in canonical spelling. | invented or malformed actions |
-| **L** hooks | Preconditions the environment enforces (picking up while already carrying something; dropping while carrying nothing), checked before a step is spent. Same repair path as T. | actions the environment would reject |
+| **L** hooks | Preconditions the environment enforces, read from the latest observation and checked before a step is spent: no pick-up while already carrying something; no drop while carrying nothing or with a wall, box, ball or key directly in front; a closed door needs `toggle and go through`; a locked door needs a key of its colour. Same repair path as T. | actions the environment would reject |
 | **E** loop | Detects that the agent is going in circles (the current view already appeared in the last six steps, or the same action failed twice) and adds a note asking for an action not yet tried from this view. | loops |
 | **S** state | A short state summary before each action: what the agent carries, objects seen, objects visible now, actions that just failed. | losing track of state |
 | **C** context | Four operating rules in the system message; history shortened to the first observation and the last eight steps. | long, noisy context |
