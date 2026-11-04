@@ -148,6 +148,40 @@ def test_L_allows_drop_when_the_object_is_further_or_a_door(classes):
         assert len(llm.prompts) == 1
 
 
+OBS_DOORS = ("In front of you in this room, you can see several objects: There is a red closed "
+             "door 1 2 steps in front of you and 1 steps to your right.  There is a yellow "
+             "locked door 1 3 steps in front of you and 1 steps to your left.  There is a blue "
+             "open door 1 4 steps in front of you and 2 steps to your left.  The room has walls "
+             "around you. You are facing a wall 5 steps away. You are carrying a blue key.")
+
+
+def test_L_closed_door_needs_toggle(classes):
+    h, llm = make(classes, "full", ["go through red closed door 1",
+                                    "toggle and go through red closed door 1"], obs=OBS_DOORS)
+    assert h.run()[1] == "toggle and go through red closed door 1"
+    assert "'toggle and go through red closed door 1'" in llm.prompts[1]
+
+
+def test_L_locked_door_needs_a_key_of_its_colour(classes):
+    h, llm = make(classes, "full", ["toggle and go through yellow locked door 1", "turn left"],
+                  obs=OBS_DOORS)
+    assert h.run()[1] == "turn left"
+    assert "carrying the blue key" in llm.prompts[1]
+    h, llm = make(classes, "full", ["go through yellow locked door 1", "turn left"], obs=OBS_DOORS)
+    assert h.run()[1] == "turn left"
+    assert "yellow door is locked" in llm.prompts[1]
+
+
+def test_L_allows_valid_door_actions(classes):
+    keyed = OBS_DOORS.replace("carrying a blue key", "carrying a yellow key")
+    for action, obs in [("go through blue open door 1", OBS_DOORS),
+                        ("toggle and go through red closed door 1", OBS_DOORS),
+                        ("toggle and go through yellow locked door 1", keyed)]:
+        h, llm = make(classes, "full", [action], obs=obs)
+        assert h.run()[1] == action
+        assert len(llm.prompts) == 1
+
+
 def test_minus_L_allows_drop_in_front(classes):
     h, llm = make(classes, "minus_L", ["drop"], obs=OBS_BALL_IN_FRONT)
     assert h.run()[1] == "drop"

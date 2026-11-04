@@ -110,6 +110,22 @@ def precondition_violation(action, observation):
         if WALL_IN_FRONT in observation:
             return ("you are facing a wall, so there is no free cell to drop into. Turn first so "
                     "that the cell in front of you is empty, then drop.")
+    # Doors (agentboard/environment/babyai_env.py): "go through" works only for an open
+    # door; a closed door needs "toggle and go through"; a locked door needs
+    # "toggle and go through" while carrying a key of the door's colour.
+    m = re.match(rf"go through (({COLORS}) (closed|locked) door \d+)$", a)
+    if m:
+        door, color, state = m.groups()
+        if state == "closed":
+            return (f"the {color} door is closed. Use 'toggle and go through {door}' to open it "
+                    "and go through.")
+        return (f"the {color} door is locked. You need to carry a {color} key; then use "
+                f"'toggle and go through {door}'.")
+    m = re.match(rf"toggle and go through ({COLORS}) locked door \d+$", a)
+    if m and held != f"{m.group(1)} key":
+        have = f"you are carrying the {held}" if held else "you are not carrying a key"
+        return (f"the {m.group(1)} door is locked and opens only with a {m.group(1)} key, but "
+                f"{have}.")
     return None
 
 
