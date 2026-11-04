@@ -1,6 +1,6 @@
 """Final table: every model, baseline vs harness, from runs/babyai/final/<model>/.
 
-    python scripts/final_report.py runs/babyai/final
+    python scripts/final_report.py runs/babyai/final [--latex]
 
 Each model folder holds <config>_t0 (temperature 0, AgentBoard's setting) and
 <config>_s1..s3 (temperature 0.7, three seeds) for config in {baseline, full}.
@@ -11,6 +11,8 @@ For each model it reports:
     progress (per-task progress averaged over seeds, tasks bootstrapped, 95% interval).
 A model is listed only if both arms exist over the same tasks; runs whose provenance
 (harness commit, Ollama version, model digest) differ between arms are flagged.
+With --latex the same rows are printed as LaTeX table rows (body only), so the numbers
+in the thesis are copied by the script, not by hand.
 """
 import json
 import math
@@ -72,9 +74,46 @@ def model_rows(mdir):
     return row
 
 
-def main(root):
+NAMES = {"qwen2.5_7b": "Qwen2.5-7B", "llama3.1_8b": "Llama-3.1-8B", "phi4-mini": "Phi-4-mini",
+         "mistral_7b-instruct-v0.2-q4_K_M": "Mistral-7B-v0.2", "qwen3_8b": "Qwen3-8B",
+         "qwen3.5_9b": "Qwen3.5-9B", "gemma3_4b": "Gemma3-4B", "gemma4_e4b": "Gemma4-E4B",
+         "granite3.3_8b": "Granite3.3-8B", "olmo2_7b": "OLMo2-7B"}
+
+
+def tex_p(p):
+    if p >= 0.001:
+        return f"{p:.2g}"
+    m, e = f"{p:.0e}".split("e")
+    return f"${m}\\times 10^{{{int(e)}}}$"
+
+
+def tex_sd(cell):
+    return cell.replace(" ± ", " $\\pm$ ")
+
+
+def latex(rows):
+    print("% Temperature 0: Model & Tasks & Progress base & harness & Success base & harness"
+          " & up/down & sign-test p")
+    for r in rows:
+        if "t0" in r:
+            pb, pf, sb, sf = (100 * x for x in r["t0"])
+            print(f"{NAMES.get(r['model'], r['model'])} & {r['n']} & {pb:.1f} & {pf:.1f} & "
+                  f"{sb:.1f} & {sf:.1f} & {r['up']}/{r['down']} & {tex_p(r['p'])} \\\\")
+    print("% Seeds: Model & seeds & Progress base & harness & Success base & harness"
+          " & difference [95% CI]")
+    for r in rows:
+        if "diff" in r:
+            m, lo, hi = (100 * x for x in r["diff"])
+            cells = " & ".join(tex_sd(c) for c in r["seeds"])
+            print(f"{NAMES.get(r['model'], r['model'])} & {r['k']} & {cells} & "
+                  f"${m:+.1f}$ [${lo:+.1f}$, ${hi:+.1f}$] \\\\")
+
+
+def main(root, as_latex=False):
     rows = [model_rows(m) for m in sorted(Path(root).iterdir()) if m.is_dir()]
     rows = [r for r in rows if "t0" in r or "diff" in r]
+    if as_latex:
+        return latex(rows)
     print("## Temperature 0 (AgentBoard's setting), one run per configuration\n")
     print("| Model | Tasks | Progress base → harness (%) | Success base → harness (%) "
           "| Tasks up / down | Sign test p |")
@@ -101,4 +140,4 @@ def main(root):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], "--latex" in sys.argv[2:])
