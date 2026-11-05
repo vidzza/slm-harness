@@ -145,16 +145,21 @@ All 112 BabyAI tasks, temperature 0, one run per configuration:
 | Llama-3.1-8B | 27.1% → 58.6% | 11.6% → 42.9% | 56 / 6 |
 | Phi-4-mini | 30.4% → 48.7% | 13.4% → 35.7% | 40 / 2 |
 | Mistral-7B v0.2 | 8.1% → 62.7% | 4.5% → 46.4% | 85 / 1 |
+| Qwen3-8B | 55.0% → 71.0% | 42.9% → 61.6% | 38 / 12 |
+| Qwen3.5-9B | 46.5% → 64.2% | 33.9% → 55.4% | 42 / 10 |
+| Gemma3-4B | 37.6% → 63.5% | 25.9% → 48.2% | 56 / 11 |
+| Gemma4-E4B | 52.9% → 65.3% | 42.0% → 54.5% | 39 / 17 |
+| Granite3.3-8B | 33.1% → 46.6% | 23.2% → 37.5% | 41 / 14 |
+| OLMo2-7B | 15.6% → 66.2% | 10.7% → 51.8% | 82 / 0 |
 
-28-task subset, temperature 0.7, seeds 1–3: the harness raised progress for all ten models
-(Qwen2.5-7B, Llama-3.1-8B, Phi-4-mini, Mistral-7B, Qwen3-8B, Qwen3.5-9B, Gemma3-4B,
-Gemma4-E4B, Granite3.3-8B, OLMo2-7B) by +10.2 to +48.6 points, every 95% interval above
-zero; smaller gains for models that start stronger. Without the "pick up"/"pickup"
-correction the harness still helps Qwen2.5-7B, Llama-3.1-8B and Mistral-7B significantly,
-not Phi-4-mini. Ablation with seeds (Qwen2.5-7B): removing T costs 21.1 points, removing S
-15.1; L, C and E make no measurable difference. No valid action was rejected in any of the
-70 harness runs. Every run passed `scripts/final_check.py`. How the runs were produced:
-[`scripts/grogu/`](scripts/grogu/).
+Every gain is significant (sign test). On the 28-task subset with three sampled runs, all ten
+models gain +10.2 to +48.6 points of progress, every 95% interval above zero; weaker models
+gain more. Without the "pick up"/"pickup" correction the harness still helps seven of the
+ten models significantly (not Phi-4-mini, Qwen3-8B, Gemma4-E4B). Ablation with seeds on
+Qwen2.5-7B and Llama-3.1-8B: T and S matter for both, E for Llama-3.1-8B; L and C make no
+measurable difference. Per solved task the harness needs fewer model calls for nine of the
+ten models (not Granite3.3-8B). No valid action was rejected in any harness run. Every run
+passed `scripts/final_check.py`. How the runs were produced: [`scripts/grogu/`](scripts/grogu/).
 
 The results below are earlier development runs on a laptop with earlier harness versions;
 they are kept as history and as a replication on other hardware.

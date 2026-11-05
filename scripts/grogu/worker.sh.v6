@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Night queue worker, version 6 (adds kind runnq = harness run with SLM_NO_QUIRK=1); version 5 (queue2.txt). Same job format and gates as worker.sh,
+# plus: at most one job per model at a time. Ollama answers one request per model at a
+# time (OLLAMA_NUM_PARALLEL=1), so two workers on the same model only wait for each
+# other. A worker takes the first pending job whose model is not busy; a model is busy
+# if another v2 worker marked it (busy/<model>, holding its pid) or any run.py/smoke.py
+# process for it is alive (the v1 workers and the no-quirk runner).
+# v5: PORT selects the Ollama server (default 11437); each server has its own busy/ folder,
+# so a second server can run another job of a model that is busy on the first one.
+# v4: only this server's workers count as busy (each Ollama server has its own copy
+# of a model), so a model running on another server does not block it here.
+# v3: a job whose model is not loaded yet starts only if the GPUs have at least
+# MIN_FREE_MIB free in total, so no model is ever loaded partly on the CPU (which is
+# slower and gives different numbers).
+set -u
+ID="$1"
+N="$HOME/thesis/night"
+Q="$N/queue2.txt"
+export PATH="$HOME/.local/bin:$PATH"
+PORT=${PORT:-11437}
+export OLLAMA_HOST=127.0.0.1:$PORT
+B="$N/busy"; [ "$PORT" = 11437 ] || B="$N/busy_$PORT"
+PY="$HOME/thesis/slm-harness/.venv/bin/python"
+mkdir -p "$B"
+MIN_FREE_MIB=8000
+log() { echo "$(date '+%F %T') [w$ID] $*" >> "$N/night.log"; }
+
+busy() {
+  local f="$B/${1//:/_}"
+  [ -f "$f" ] && kill -0 "$(cat "$f" 2>/dev/null)" 2>/dev/null
+}
+
+claim() {
+  exec 9>"$N/queue.lock"; flock 9
+  local i=0 line m chosen=""
+  while IFS= read -r line; do
+    i=$((i + 1))
+    [ -z "$line" ] && continue
+    m=$(echo "$line" | cut -d'|' -f3)
+    if ! busy "$m"; then
+      chosen="$line"; sed -i "${i}d" "$Q"; echo $$ > "$B/${m//:/_}"; break
+    fi
+  done < "$Q"
+  flock -u 9; exec 9>&-
+  echo "$chosen"
+}
+
+requeue() {
+  exec 9>"$N/queue.lock"; flock 9; echo "$1" >> "$Q"; flock -u 9; exec 9>&-
+}
+
+log "start (v6, port $PORT)"
+while true; do
+  job=$(claim)
+  if [ -z "$job" ]; then
+    if [ ! -s "$Q" ] && [ -f "$N/CLOSED" ]; then log "queue closed, exit"; exit 0; fi
+    sleep 30; continue
+  fi
+  IFS='|' read -r kind code model config ids targs out <<< "$job"
+  [ "$code" = FINAL ] && code=$(readlink -f "$HOME/thesis/slm-harness-final")
+  tag="${model//:/_}"
+  if ! OLLAMA_HOST=$OLLAMA_HOST ollama ps 2>/dev/null | awk 'NR>1{print $1}' | grep -q -x -e "$model" -e "$model:latest"; then
+    free=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | awk '{s+=$1} END {print s+0}')
+    if [ "$free" -lt "$MIN_FREE_MIB" ]; then
+      rm -f "$B/$tag"; requeue "$job"; sleep 60; continue
+    fi
+  fi
+  if [ "$kind" = smoke ]; then
+    log "smoke $model ($(basename "$code"))"
+    if (cd "$code" && PYTHONPATH="$code" $PY scripts/smoke.py --model "$model" \
+          --configs baseline full > "$N/smoke/$tag.log" 2>&1); then
+      touch "$N/smoke/$tag.ok"; log "smoke $model OK"
+    else
+      touch "$N/smoke/$tag.failed"; log "smoke $model FAILED"
+    fi
+    rm -f "$B/$tag"; continue
+  fi
+  if [ -f "$N/smoke/$tag.required" ] || { [ -f "$N/smoke/$tag.required_full" ] && [ "$config" != baseline ]; }; then
+    if [ -f "$N/smoke/$tag.failed" ]; then
+      log "skip $model $config -> $out (smoke failed)"; rm -f "$B/$tag"; continue
+    fi
+    if [ ! -f "$N/smoke/$tag.ok" ]; then
+      rm -f "$B/$tag"; requeue "$job"; sleep 15; continue
+    fi
+  fi
+  if [ -f "$out/summary.json" ]; then log "skip $out (exists)"; rm -f "$B/$tag"; continue; fi
+  mkdir -p "$(dirname "$out")"
+  NQ=""; [ "$kind" = runnq ] && NQ="SLM_NO_QUIRK=1"
+  log "start $model $config $targs ${NQ:+(no quirk) }-> ${out#$HOME/thesis/slm-harness/runs/babyai/}"
+  t0=$(date +%s)
+  (cd "$code" && env $NQ PYTHONPATH="$code" $PY scripts/run.py --env babyai --model "$model" \
+      --config "$config" --ids "$ids" $targs --out "$out" > "$out.log" 2>&1)
+  rc=$?
+  log "done  $model $config $targs (exit $rc, $(( ($(date +%s) - t0) / 60 )) min)"
+  rm -f "$B/$tag"
+done

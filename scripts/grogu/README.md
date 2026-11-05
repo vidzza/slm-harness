@@ -14,7 +14,10 @@ they ran; they document provenance and are not meant to run elsewhere unchanged.
 | `worker.sh.v2` | one job per model at a time (`queue2.txt`); Ollama serves one request per model |
 | `worker.sh.v3` | + refuses to load a model unless the GPUs have ≥ 8000 MiB free |
 | `worker.sh.v4` | + only workers of the same server count as busy (port 11437) |
+| `worker.sh.v5` | `PORT` selects the Ollama server; each server has its own busy folder |
+| `worker.sh.v6` | + job kind `runnq`: a harness run with `SLM_NO_QUIRK=1` |
 | `watchdog.sh` | every 20 s: a model loaded partly on CPU → kill its runs, archive them, re-queue, unload; also unloads idle models |
+| `watchdog2.sh`, `watchdog3.sh` | watchdog that also re-queues no-quirk runs; the second watches the server pinned to GPU 0 (port 11438) |
 | `noquirk.sh` | harness without the "pick up"/"pickup" correction (`SLM_NO_QUIRK=1`), 4 core models, seeds 1–3 (port 11435) |
 | `phi_rerun.sh` | rerun of the Phi-4-mini 112-task baseline, whose first attempt predates the parser fix (050b927) and crashed on that bug |
 | `interleave.py` | round-robin reorder of the queue by model |
@@ -25,3 +28,12 @@ Every run is checked by `scripts/final_check.py` (all tasks present, one trace r
 step, no failed model call, provenance recorded, same Ollama version and model digest for
 both arms of a model). Runs killed for CPU offload or crashed are kept in `night/crashed/`
 and never reported.
+
+## Second batch (2026-11-04, evening)
+
+45 more runs with the same frozen harness: the leave-one-out ablation on Llama-3.1-8B
+(5 components x 3 seeds), the harness without the benchmark correction for the six newer
+models (3 seeds), and all 112 tasks at temperature 0 for the six newer models. Several
+Ollama servers sharing both GPUs placed too many models on one GPU, so a server pinned to
+GPU 0 (`CUDA_VISIBLE_DEVICES=0`, port 11438) took the remaining jobs, and memory-heavy
+jobs were moved to the end of the queue. Every run passed `final_check.py` (146 runs).
