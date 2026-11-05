@@ -1,6 +1,6 @@
 # slm-harness
 
-A component-wise agent harness for small language models (3–8B parameters),
+A component-wise agent harness for small language models (about 4–9B parameters),
 built to measure **how much of a small model's unreliability on multi-step
 agentic tasks comes from the harness around it rather than from the model
 itself**.
@@ -9,11 +9,12 @@ Research code for the master's thesis *Harness-Based Architectures for Small
 Language Model Agents* (Alejandro Rodriguez, University of Texas at El Paso).
 It is a research prototype under active development.
 
-> **Status (2026-10-20).** Built on [AgentBoard](https://github.com/hkust-nlp/AgentBoard)
-> (NeurIPS 2024), BabyAI environment, local models through Ollama. Results so far:
-> Qwen2.5-7B (112 tasks, ablation, repeated runs) and Llama-3.1-8B (28 tasks).
-> Phi-4-mini and Mistral-7B with the harness are pending. The earlier τ²-bench pilot is
-> discontinued (tag `v0.2-tau2-pilot`, raw outputs in [`results/pilot_tau2/`](results/pilot_tau2/)).
+> **Status (2026-11-05).** Final evaluation done with the frozen harness (commit 050b927):
+> ten small models from seven developers on AgentBoard's BabyAI environment, local models
+> through Ollama, all runs on one server. Summary in [Results](#results); raw runs, reports and
+> figures in [`results/2026-11-04_grogu/`](results/2026-11-04_grogu/). The earlier τ²-bench
+> pilot is discontinued (tag `v0.2-tau2-pilot`, raw outputs in
+> [`results/pilot_tau2/`](results/pilot_tau2/)).
 
 ---
 
@@ -122,12 +123,15 @@ prompt, one in-context example.
 ## Repository layout
 
 ```
-slm_harness/       llm.py, agentboard.py, agent.py, config.py, profiles/
-scripts/           setup_agentboard.sh, smoke.py, run.py, compare.py, check_reproduction.py,
-                   report.py, variance.sh, variance_report.py, models.sh, models_report.py,
-                   dashboard.py
-tests/             test_harness.py, test_smoke.py
-results/           curated outputs (pilot_tau2/ = discontinued τ²-bench pilot)
+slm_harness/       llm.py, agentboard.py, agent.py, config.py, profiles/babyai.py
+scripts/           setup_agentboard.sh, smoke.py, run.py, final_check.py (validation of a run),
+                   final_report.py, failure_table.py, variance_report.py, compare.py,
+                   thesis_figures.py (tables and figures of the thesis), report.py,
+                   check_reproduction.py, dashboard.py, earlier batch scripts,
+                   grogu/ (how the final runs were produced on the server)
+tests/             test_harness.py, test_llm.py, test_parser.py, test_smoke.py (49 tests)
+results/           curated outputs, one folder per batch (2026-11-04_grogu/ = final evaluation;
+                   pilot_tau2/ = discontinued τ²-bench pilot)
 ```
 
 ## Results
@@ -214,14 +218,12 @@ and model digest, so a stored baseline can be checked for comparability.
 
 ## Next steps
 
-1. Run on a server (the laptop runs were slow): Phi-4-mini with and without the harness,
-   Mistral-7B with the harness — `scripts/models.sh phi4-mini mistral:7b-instruct-v0.2-q4_K_M`.
-2. Three sampled seeds per model (`run.py --temperature 0.7 --seed 1|2|3`), so each model's effect
-   has an interval.
-3. Leave-one-out ablation with repeated runs, on Qwen2.5-7B and a second model.
-4. L: refuse "drop" when an object is directly in front of the agent (66 of the 76 actions
-   the environment refused to Qwen2.5-7B with the harness).
-5. A second AgentBoard environment (PDDL or AlfWorld) with its own profile.
+1. A second AgentBoard environment with a different action space (PDDL or ALFWorld), with its
+   own profile, to test whether the mechanisms carry over.
+2. Generate the profile from tool schemas and learn preconditions from the environment's
+   refusals, instead of writing them by hand.
+3. Constrained decoding in place of the retries of T.
+4. Repeat the ablation on more models, and run Qwen3 and Qwen3.5 with their reasoning section on.
 
 ## Known limitations
 
