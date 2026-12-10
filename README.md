@@ -9,10 +9,11 @@ Research code for the master's thesis *Harness-Based Architectures for Small
 Language Model Agents* (Alejandro Rodriguez, University of Texas at El Paso).
 It is a research prototype under active development.
 
-> **Status (2026-11-05).** Final evaluation done with the frozen harness (commit 050b927):
+> **Status (2026-12-10).** Thesis defended (UTEP, December 2026). Final evaluation done with the frozen harness (commit 050b927):
 > ten small models from seven developers on AgentBoard's BabyAI environment, local models
 > through Ollama, all runs on one server. Summary in [Results](#results); raw runs, reports and
-> figures in [`results/2026-11-04_grogu/`](results/2026-11-04_grogu/). The earlier τ²-bench
+> figures in [`results/2026-11-04_grogu/`](results/2026-11-04_grogu/); how to reproduce them in
+> [Reproducing the thesis](#reproducing-the-thesis). The earlier τ²-bench
 > pilot is discontinued (tag `v0.2-tau2-pilot`, raw outputs in
 > [`results/pilot_tau2/`](results/pilot_tau2/)).
 
@@ -126,13 +127,87 @@ prompt, one in-context example.
 slm_harness/       llm.py, agentboard.py, agent.py, config.py, profiles/babyai.py
 scripts/           setup_agentboard.sh, smoke.py, run.py, final_check.py (validation of a run),
                    final_report.py, failure_table.py, variance_report.py, compare.py,
-                   thesis_figures.py (tables and figures of the thesis), report.py,
+                   thesis_figures.py and complexity_tradeoffs.py (tables and figures of the
+                   thesis), report.py,
                    check_reproduction.py, dashboard.py, earlier batch scripts,
                    grogu/ (how the final runs were produced on the server)
 tests/             test_harness.py, test_llm.py, test_parser.py, test_smoke.py (49 tests)
 results/           curated outputs, one folder per batch (2026-11-04_grogu/ = final evaluation;
                    pilot_tau2/ = discontinued τ²-bench pilot)
 ```
+
+## Reproducing the thesis
+
+Everything the thesis reports comes from the 146 final runs in
+[`results/2026-11-04_grogu/`](results/2026-11-04_grogu/): the raw records of every run
+(`runs_final.tar.gz`, 5 MB), the reports and the log of the run queue. There are two ways to
+reproduce the results.
+
+**A. Regenerate every table and figure from the released runs** (no GPU, a few minutes).
+
+```bash
+git clone https://github.com/vidzza/slm-harness.git && cd slm-harness
+./scripts/setup_agentboard.sh          # AgentBoard at commit bb7255e + its task data (~1.4 GB) + .venv (Python 3.11)
+source .venv/bin/activate
+mkdir -p runs/babyai && tar -xzf results/2026-11-04_grogu/runs_final.tar.gz -C runs/babyai
+F=runs/babyai/final
+T=third_party/AgentBoard/data/babyai/test.jsonl      # subgoals of every task
+
+python scripts/final_check.py $F                                # validates all 146 runs
+python scripts/final_report.py $F/all112 --latex                # ten models on all 112 tasks
+python scripts/final_report.py $F/dev28 --latex                 # ten models, three sampled runs
+python scripts/compare.py $F/all112/qwen2.5_7b/baseline_t0 $F/all112/qwen2.5_7b/full_t0   # grounding, steps, calls
+python scripts/failure_table.py $F/all112 t0                    # where the steps go
+python scripts/variance_report.py $F/ablation/qwen2.5_7b baseline full minus_T minus_L minus_C minus_S minus_E
+python scripts/variance_report.py $F/ablation/llama3.1_8b baseline full minus_T minus_L minus_C minus_S minus_E
+python scripts/variance_report.py $F/dev28/olmo2_7b full noquirk    # benchmark correction, one model
+python scripts/complexity_tradeoffs.py $F/all112 $T --latex     # by task complexity; time and context
+python scripts/complexity_tradeoffs.py $F/all112 $T figures/ --figure
+python scripts/thesis_figures.py $F figures/
+```
+
+The levels of task complexity are the number of subgoals of each task in AgentBoard's
+`test.jsonl`: low 1–2 subgoals (69 tasks), medium 3 (17), high 4–6 (26, AgentBoard's
+"hard" tasks).
+
+**B. Run the models again** (one GPU with about 8 GB free per model; a run on all 112 tasks
+takes between half an hour and four hours).
+
+1. Install [Ollama](https://ollama.com) 0.32.5 and pull the models by the exact tags below;
+   `ollama list` must show the same digests.
+2. Validate on four tasks: `python scripts/smoke.py --model <tag> --configs baseline full`
+   (it prints `OK` only if every check passes).
+3. Run both arms on all 112 tasks at temperature 0, AgentBoard's setting:
+   ```bash
+   python scripts/run.py --env babyai --model qwen2.5:7b --config baseline --ids 0-111 --out runs/babyai/final/all112/qwen2.5_7b/baseline_t0
+   python scripts/run.py --env babyai --model qwen2.5:7b --config full     --ids 0-111 --out runs/babyai/final/all112/qwen2.5_7b/full_t0
+   ```
+   Sampled runs add `--temperature 0.7 --seed <1|2|3>` on the 28-task subset
+   (`--ids 0,4,8,12,16,20,24,28,32,36,40,44,48,52,56,60,64,68,72,76,80,84,88,92,96,100,104,108`,
+   the first task of every level); the ablation uses `--config minus_T` (or `minus_L`, `minus_C`,
+   `minus_S`, `minus_E`); the run without the benchmark correction sets `SLM_NO_QUIRK=1`.
+4. Check the runs with `scripts/final_check.py`, then make the tables as in A.
+
+| Model | Ollama tag | Digest |
+|---|---|---|
+| Qwen2.5-7B | `qwen2.5:7b` | `845dbda0ea48` |
+| Llama-3.1-8B | `llama3.1:8b` | `46e0c10c039e` |
+| Phi-4-mini | `phi4-mini` | `78fad5d182a7` |
+| Mistral-7B v0.2 | `mistral:7b-instruct-v0.2-q4_K_M` | `eb14864c7427` |
+| Qwen3-8B | `qwen3:8b` | `500a1f067a9f` |
+| Qwen3.5-9B | `qwen3.5:9b` | `56671c2ab938` |
+| Gemma3-4B | `gemma3:4b` | `68ceab7e468a` |
+| Gemma4-E4B | `gemma4:e4b` | `dc35e8d9c606` |
+| Granite3.3-8B | `granite3.3:8b` | `fd429f23b909` |
+| OLMo2-7B | `olmo2:7b` | `4208d3b406db` |
+
+At temperature 0 a run is deterministic on one machine, but a different GPU (or model
+file) can change which action the model ranks first, and the episode diverges from there.
+New runs therefore reproduce the comparisons (baseline vs. harness on the same machine), not
+every individual episode; never mix machines within a comparison. The frozen harness is
+commit `050b927` (branch `final-v5`); every run records its harness commit, AgentBoard
+commit, Ollama version and model digest in `summary.json`. How the final runs were scheduled
+on the server is in [`scripts/grogu/`](scripts/grogu/).
 
 ## Results
 
