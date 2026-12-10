@@ -1,7 +1,9 @@
 # Final evaluation, 2026-11-04 (grogu)
 
-Frozen harness `final-v5` (commit 050b927; some baseline runs started on ee1ef62, which
+Frozen harness `final-v5` (commit 8a4d097; some baseline runs started on 82eb396, which
 differs only in the parser fix and is identical on every output those runs produced).
+The runs and `night.log.txt` record the identifiers from before the history was rewritten
+(050b927 and ee1ef62 for these two); [`COMMIT_MAP.md`](../../COMMIT_MAP.md) maps them.
 Server: 2× RTX 3090, Ollama 0.32.5, 4-bit models; the model digests are in each run's
 `summary.json`.
 

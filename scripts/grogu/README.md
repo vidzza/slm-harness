@@ -19,7 +19,7 @@ they ran; they document provenance and are not meant to run elsewhere unchanged.
 | `watchdog.sh` | every 20 s: a model loaded partly on CPU → kill its runs, archive them, re-queue, unload; also unloads idle models |
 | `watchdog2.sh`, `watchdog3.sh` | watchdog that also re-queues no-quirk runs; the second watches the server pinned to GPU 0 (port 11438) |
 | `noquirk.sh` | harness without the "pick up"/"pickup" correction (`SLM_NO_QUIRK=1`), 4 core models, seeds 1–3 (port 11435) |
-| `phi_rerun.sh` | rerun of the Phi-4-mini 112-task baseline, whose first attempt predates the parser fix (050b927) and crashed on that bug |
+| `phi_rerun.sh` | rerun of the Phi-4-mini 112-task baseline, whose first attempt predates the parser fix (8a4d097; 050b927 before the rewrite, see `COMMIT_MAP.md`) and crashed on that bug |
 | `interleave.py` | round-robin reorder of the queue by model |
 
 Job line format: `kind|code|model|config|ids|targs|out`.

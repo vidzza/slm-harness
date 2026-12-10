@@ -9,7 +9,7 @@ Research code for the master's thesis *Harness-Based Architectures for Small
 Language Model Agents* (Alejandro Rodriguez, University of Texas at El Paso).
 It is a research prototype under active development.
 
-> **Status (2026-12-10).** Thesis defended (UTEP, December 2026). Final evaluation done with the frozen harness (commit 050b927):
+> **Status (2026-12-10).** Thesis defended (UTEP, December 2026). Final evaluation done with the frozen harness (commit 8a4d097):
 > ten small models from seven developers on AgentBoard's BabyAI environment, local models
 > through Ollama, all runs on one server. Summary in [Results](#results); raw runs, reports and
 > figures in [`results/2026-11-04_grogu/`](results/2026-11-04_grogu/); how to reproduce them in
@@ -205,14 +205,16 @@ At temperature 0 a run is deterministic on one machine, but a different GPU (or 
 file) can change which action the model ranks first, and the episode diverges from there.
 New runs therefore reproduce the comparisons (baseline vs. harness on the same machine), not
 every individual episode; never mix machines within a comparison. The frozen harness is
-commit `050b927` (branch `final-v5`); every run records its harness commit, AgentBoard
-commit, Ollama version and model digest in `summary.json`. How the final runs were scheduled
+commit `8a4d097` (branch `final-v5`); every run records its harness commit, AgentBoard
+commit, Ollama version and model digest in `summary.json`. The runs record the commit
+identifiers from before the history was rewritten on 2026-12-10 (same files, new
+identifiers); [`COMMIT_MAP.md`](COMMIT_MAP.md) gives the published commit for each. How the final runs were scheduled
 on the server is in [`scripts/grogu/`](scripts/grogu/).
 
 ## Results
 
 **2026-11-04 — final evaluation, frozen harness, 10 models** (all on one server,
-2× RTX 3090, Ollama 0.32.5; harness `final-v5`, commit 050b927; raw runs, reports and
+2× RTX 3090, Ollama 0.32.5; harness `final-v5`, commit 8a4d097; raw runs, reports and
 figures in [`results/2026-11-04_grogu/`](results/2026-11-04_grogu/)). The harness was
 developed on Qwen2.5-7B only and frozen before any other model was run.
 
